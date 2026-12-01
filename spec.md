@@ -1,3 +1,6 @@
+******** SPEC.MD *********
+-----------------------------------
+
 PURPOSE
 INPUTS 
 CALCULATIONS
