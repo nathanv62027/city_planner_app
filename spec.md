@@ -1,22 +1,22 @@
 ******** SPEC.MD *********
 -----------------------------------
 
-## PURPOSE
+## PURPOSE:
 
 
-## INPUTS 
+## INPUTS:
 
 
-## CALCULATIONS
+## CALCULATIONS:
 
 
-## OUTPUTS 
+## OUTPUTS:
 
 
-## OUT OF SCOPE
+## OUT OF SCOPE:
 
 
-## USERS: Who will use the app, and what do they already know?
+## USERS: This app is an educational game. The audience
 
 
 ## SCREENS: What the user sees first, what they click, and what happens. A photo of a paper sketch is fine.
