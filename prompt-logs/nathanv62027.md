@@ -43,3 +43,10 @@
 
 **Summary of response:** Reviewed the revised purpose and users sections, confirmed the added gameplay and audience details, and suggested remaining clarifications and wording fixes. Left `spec.md` unchanged.
 **Files changed:** `prompt-logs/nathanv62027.md`
+
+## 2026-12-01 14:29 (local time)
+**Prompt:**
+> can you fix the wording fixes that you recommended
+
+**Summary of response:** Corrected the spelling and capitalization of “consequences,” “English-speaking,” and “knowledgeable” in the specification while preserving the other user edits.
+**Files changed:** `spec.md`, `prompt-logs/nathanv62027.md`
