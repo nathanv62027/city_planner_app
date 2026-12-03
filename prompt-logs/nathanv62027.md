@@ -110,3 +110,10 @@
 
 **Summary of response:** Fast-forwarded `main` from `7f4f910` to `ad14778`. Easton Pingel added a prompt-log entry documenting their sync; no application or specification changes were included.
 **Files changed:** `prompt-logs/eastpingel.md`, `prompt-logs/nathanv62027.md`
+
+## 2026-12-03 14:00 (local time)
+**Prompt:**
+> pull the latest changes from github
+
+**Summary of response:** Fast-forwarded `main` from `7b9d4ec` to `993b683`. Alexander Cannon expanded `spec.md` with budget and population formulas, city-growth visuals, 2D/3D map behavior, pause/save/load requirements, visual style, and 16 validation cases. Could not run the app validation cases because `app.py` is not present.
+**Files changed:** `spec.md`, `prompt-logs/Xan-Cannon.md`, `prompt-logs/nathanv62027.md`
