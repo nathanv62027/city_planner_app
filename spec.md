@@ -7,26 +7,84 @@ Players will plan out when and where to place infrastructure. They will then be 
 Players should be able to explain how infrastructure choices affect city growth, public budgets, and residents’ well-being.
 
 ## INPUTS:
-- City To-do List: The User chooses how to use budget to address city infrastructure needs, those needs being generated and given as options under the City To-do List. City infrastructure needs is all encompassing, including utilities, storm/sewer, roads, etc.
-- City Map: The User can choose how to organize their city, which is separated into different color coded areas representing city zones, rather than individual buildings. The user can move, shrink, and expand city zones, as well as roads.
+- City To-do List: The User chooses how to use budget to address city infrastructure needs, those needs being generated and given as options under the City To-do List. City infrastructure needs is all encompassing, including utilities, storm/sewer, roads, etc. Each to-do item also appears as a pin on the map at the place it affects, so the user can see where the problem is.
+- City Map: The User can choose how to organize their city, which is separated into different color coded areas representing city zones, rather than individual buildings. The user can move, shrink, and expand city zones, as well as roads. Editing zones, roads, and infrastructure is done in the 2D map view (see MAP VIEWS).
 - Trade-offs: Cheap infrastructure will deteriorate faster, Expensive infrastructure lasts longer, and hiring more city engineer/public works staff will open more efficient options of infrastructure to the user, at the cost of additional staff. The user chooses between these and balances budget when presented with challenges.
+- Pause Menu: The user opens the pause menu with a menu button or the Esc key to pause the game, save, load, change settings, or quit (see SAVE AND PAUSE MENU).
+- Map View Toggle: The user switches the map between 2D and 3D with a button on the map or the V key.
 
 ## CALCULATIONS:
 - City Happiness: Is a percentage, starts at 100%, gets smaller by percent of infrastructure in disrepair and percent lack of utilities, gets bonuses from green spaces, green buildings, green infrastructure, etc.
-- City Population: Is an integer, starts at a random number between 100 and 1000, increases by population increase rate
-- Population Rate: Is a decimal, dependent on city happiness. If city happiness is above 50%, amongst other factors, decimal is positive, otherwise negative.
-- Time: Month to month basis, 1 month passes every minute, city happiness, city population, and population rate adjust every month on that minute
-- Infrastructure Lifetime: All infrastructure that the User implements has a lifetime before it deteriorates and is considered in disrepair. Use real world examples (like this bridge should last 20 years before it needs to be replaced/upgraded).
-- Budget: 
+    - Happiness (%) = 100% − (% of infrastructure in disrepair) − (% of zones without full utility service) + green bonus (up to +10%), kept between 0% and 100%.
+- City Population: Is an integer (people), starts at a random number between 100 and 1,000 people, and changes each month by the population rate.
+- Population Rate: Is a decimal (change per month), dependent on city happiness. If city happiness is above 50%, amongst other factors, decimal is positive, otherwise negative.
+    - Starting formula: Population Rate = (Happiness − 50) ÷ 1,000 per month. At 100% happiness the city grows 5% per month; at 0% it shrinks 5% per month.
+    - New Population = Population × (1 + Population Rate), rounded to a whole number of people.
+- Time: Month to month basis, 1 month passes every minute (real time), city happiness, city population, population rate, and budget adjust every month on that minute. The game clock stops while the game is paused.
+- Infrastructure Lifetime: All infrastructure that the User implements has a lifetime (in years) before it deteriorates and is considered in disrepair. Use real world examples, for example:
+    - Asphalt road (cheaper): about 15 years. Concrete road (more expensive): about 30 years.
+    - Bridge: about 50 years with regular upkeep.
+    - Water main: about 50 years (cast iron) to 75 years (PVC).
+    - Storm/sanitary sewer pipe: about 50 years.
+    - Streetlights: about 20 years.
+- Budget: Is a dollar amount (US $), starts at $1,000,000, and updates every month:
+    - Monthly Income = Population × $30 per resident per month × (0.5 + 0.5 × Happiness). Example: 1,000 people at 100% happiness = $30,000 per month; at 50% happiness = $22,500 per month.
+    - Monthly Expenses = upkeep for all infrastructure (about 0.5% of each item's build cost per month, doubled for items in disrepair) + staff salaries ($7,000 per staff member per month, about $84,000 per year).
+    - New Budget = Budget + Monthly Income − Monthly Expenses − cost of projects started that month.
+    - The user cannot start a project that costs more than the budget remaining. If the budget drops below $0, no new projects can start and happiness drops 5 percentage points each month until the budget is back above $0.
+    - These dollar values are starting values to be tuned during playtesting.
+- Development Level (for map visuals): see CITY GROWTH VISUALS.
 
 ## OUTPUTS:
 - City Happiness or Happiness of the Population is decided by having both enough utilities being supplied and having as little infrastructure listed as deteriorated as possible.
 - Population growth based off size of infrastructure construction/upgrades. The better the infrastructure, the more people will want to move there.
+- City Growth on the Map: the city's growth is shown visually on the city map. A small city shows one or two small shops in its business district; a large city with a large population shows skyscrapers. See CITY GROWTH VISUALS.
+- Every number shown to the user has a unit label (for example: $, people, %, per month, years, miles, acres, stories).
 
+## CITY GROWTH VISUALS:
+Buildings on the map show how developed each zone is. Two things decide a zone's development level:
+1. City size sets the highest level any zone can reach:
+
+    | City Tier  | City Population           | Commercial zones look like        | Residential zones look like    | Industrial zones look like |
+    |------------|---------------------------|-----------------------------------|--------------------------------|----------------------------|
+    | Village    | under 2,500 people        | 1-2 small shops (1 story)         | single-family houses           | small workshops            |
+    | Town       | 2,500 to 25,000 people    | strip malls, main street (2-4 stories) | townhomes, small apartments | warehouses                 |
+    | City       | 25,000 to 250,000 people  | mid-rise offices (5-15 stories)   | apartment blocks               | factories                  |
+    | Metropolis | over 250,000 people       | downtown skyscrapers (20+ stories) | high-rise apartments          | industrial parks           |
+
+2. Each zone's own condition decides how close it gets to that limit: road access, utility service (water, power, sewer), and whether nearby infrastructure is in good repair.
+- A well-served zone moves up one level at most every 6 months, until it reaches the city's limit.
+- A zone whose nearby infrastructure is in disrepair or that lacks utilities for 6 months moves down one level, so neglect is visible on the map.
+- In 3D view, development shows as taller and denser buildings. In 2D view, it shows as a darker zone color and a small building-level icon in the zone.
+
+## MAP VIEWS:
+The map can be shown in 2D or 3D. Both views show the same city and keep the same zoom and center point when switching.
+- 2D view (top-down): flat zones, roads, and utility lines on a light grid. This is the editing view: drawing and moving roads, resizing zones, and placing utilities happen here. Road lengths are shown in miles and zone sizes in acres.
+- 3D view (isometric 2.5D): the map is tilted and buildings are drawn as extruded blocks with shaded sides, like a modern dark-mode map app. This view shows city growth. Clicking a zone or building shows its information but does not edit it.
+- Both views: zoom with the mouse wheel, pan by dragging, a compass/north arrow in the top-right corner, and street labels.
+
+## VISUAL STYLE:
+The app looks simple and modern, like a dark-mode navigation map:
+- Dark theme by default: dark navy/charcoal background, muted blue-gray city blocks, lighter gray roads, and white/light-gray text. A light theme is available in Settings.
+- Muted, color-coded zones: residential = green, commercial = blue, industrial = amber, parks/green space = dark green, water = dark blue.
+- One bright accent color (blue) for selected items, highlighted roads, and buttons.
+- Round map pins with simple icons for to-do items (for example a pipe icon for a water main break).
+- Clean sans-serif font, flat panels with rounded corners, plenty of spacing, and no clutter.
+
+## SAVE AND PAUSE MENU:
+- Opening the pause menu (menu button in the top-left corner, or Esc) pauses the game. While paused, the month timer stops and happiness, population, and budget do not change. A "Paused" label shows on screen.
+- Menu options: Resume, Save Game, Load Game, Settings, Quit to Title.
+- Save slots: 3 manual save slots plus 1 autosave slot. Each slot shows the city name, in-game date (month and year), population (people), budget ($), and the real date and time it was saved. Saving over a used slot asks for confirmation.
+- Autosave: every 12 in-game months (12 minutes, real time) and when quitting to the title screen.
+- A save stores the whole game state: in-game date, budget, population, happiness, population rate, zones and their development levels, roads, infrastructure with its age, staff, and the to-do list.
+- Saves are JSON files in a saves/ folder next to app.py. A missing or damaged save file shows an error message instead of crashing the app.
+- Quit to Title asks to save first if there are unsaved changes.
+- Settings: theme (dark/light), default map view (2D/3D), autosave on/off.
 
 ## OUT OF SCOPE:
-- This app should not teach you how infrastructure is built (the step by step process of constructing a road for example). This is not to learn how infrastrucrure is constructed, it is supposed teach how building infrastructure affects the city/population/etc as a whole.
-- This app is not meant to teach you politics. Rather it's meant to teach you how infrastrucure works and how you budget and built it.
+- This app should not teach you how infrastructure is built (the step by step process of constructing a road for example). This is not to learn how infrastructure is constructed, it is supposed to teach how building infrastructure affects the city/population/etc as a whole.
+- This app is not meant to teach you politics. Rather it's meant to teach you how infrastructure works and how you budget and build it.
+- True 3D graphics (a free-rotating 3D camera or 3D engine). The 3D view is an isometric 2.5D drawing.
 
 
 ## USERS:
@@ -34,13 +92,38 @@ This app is an educational game. The audience will be English-speaking adults wh
 
 ## SCREENS:
 - Title Screen: City Planner
-    This screen will have a play button or an open button underneath the title, which will open the user's city
+    This screen will have buttons underneath the title: New City, Continue (opens the most recent save), and Load (choose a save slot).
 - In-game screen:
-    - A map of the city that takes up half of the page, but centered in the middle of the screen
+    - A top bar with the menu button (top-left), the in-game date (month and year), and a "Paused" label when paused
+    - A map of the city that takes up half of the page, but centered in the middle of the screen, with the 2D/3D toggle, zoom buttons, and compass
     - On the left quarter of the screen there'll be the to-do list for the city and action buttons
-    - On the right quarter of the screen there'll be the city statistics, such as budget remaining, happiness of the population, city population, current population increase rate (+/-), etc.
+    - On the right quarter of the screen there'll be the city statistics, such as budget remaining ($), happiness of the population (%), city population (people), current population increase rate (+/- % per month), monthly income and expenses ($ per month), city tier, etc.
+- Pause Menu: a panel over the dimmed in-game screen with Resume, Save Game, Load Game, Settings, and Quit to Title.
+- Save/Load Screen: shows the 3 manual slots and the autosave slot with their details.
 
 ## PLATFORM AND STRUCTURE:
-Desktop App started with python and Tkinter, started with python app.py
+Desktop App made with Python and Tkinter, started with python app.py
+- Both map views (2D and isometric 3D) are drawn on a Tkinter Canvas. No 3D engine is used.
+- Saves use Python's built-in json module.
 
-## Other Features/Descriptors
+## OTHER FEATURES:
+- Hover tooltips explain civil terms in plain English (for example, "storm sewer: pipes that carry rainwater away from streets"), since users have no civil engineering background.
+
+## VALIDATION CASES:
+Rerun these after every change.
+1. Launch: python app.py opens the title screen with "City Planner" and the New City, Continue, and Load buttons.
+2. New city: population starts between 100 and 1,000 people, happiness starts at 100%, and budget starts at $1,000,000.
+3. Time: with the game unpaused for 60 seconds, the in-game date moves forward 1 month and the stats update.
+4. Pause: opening the pause menu (button or Esc) stops the clock. After 2 minutes paused, the date, population, happiness, and budget are unchanged. Resume starts the clock again.
+5. Save/Load: save to slot 1, make a change (for example, build a road), then load slot 1. The game state matches the save exactly.
+6. Autosave: after 12 unpaused in-game months, the autosave slot updates.
+7. Bad save: loading a damaged save file shows an error message and the app keeps running.
+8. Population rate: at 100% happiness the rate is +5% per month; at 50% it is 0% per month; at 0% it is −5% per month.
+9. Budget: with 1,000 people, 100% happiness, no infrastructure, and no staff, the budget goes up $30,000 after one month.
+10. Spending limit: a project that costs more than the budget remaining cannot be started.
+11. Disrepair: an item older than its lifetime shows as in disrepair, lowers happiness, and doubles its upkeep.
+12. Growth (small city): with a population under 2,500 people, commercial zones show only 1-2 small shops.
+13. Growth (big city): with a population over 250,000 people and well-served zones, commercial zones reach skyscrapers in the 3D view.
+14. Growth (neglect): a zone in a large city whose infrastructure is in disrepair does not reach the top level, and moves down a level after 6 months of neglect.
+15. Map views: the 2D/3D toggle (button or V key) switches views and keeps the same zoom and center. Roads and zones can be edited in 2D; clicking in 3D only shows information.
+16. Units: every number shown on screen has a unit label.

@@ -39,3 +39,18 @@
 
 **Summary of response:** Pulled the latest changes from `origin/main` (fast-forward 784b9ac..7dbde94), which updated only the nathanv62027 prompt log.
 **Files changed:** `prompt-logs/nathanv62027.md` (pulled), `prompt-logs/Xan-Cannon.md`
+
+## 2026-12-03 13:53 (local time)
+**Prompt:**
+> Go ahead and review the spec.md file and make any changes that you think would be useful for our desktop app. Don't code anything yet, just make changes to that one file (spec.md). 
+>
+> A few things to add:
+> 1. a menu that can save progress in the sim game. when opened, it can pause the game
+> 2. in the output section we want to have the growth be seen visually. for example, if the city is super big and has a large population then the business district would be represented with skyscrapers. if small, it will be represented by one or two small shops or commercial areas. This will be seen in the city map.
+> 3. Make the visual of this app simple and modern. Like the image attached. We want to have an option to see the map in 2d or 3d. The 2d mode will help make managing the city roads and insfrastructure easily.
+> 4. Ask me any questions you need before proceeding.
+>
+> [2 images attached: dark-mode navigation map screenshots (3D view near the Empire State Building, 2D view of Lumphini, Bangkok)]
+
+**Summary of response:** Asked four clarifying questions (answers: isometric 2.5D on Tkinter, growth capped by city population and set per zone, 3 save slots plus autosave, also fill the budget, validation cases, and clean-up). Then updated spec.md with a pause/save menu, city growth visuals by tier, 2D/3D map views, a dark modern visual style, a budget formula, a happiness/population formula, validation cases, typo fixes, and unit labels. No code was written, so the validation cases could not be run yet.
+**Files changed:** `spec.md`, `prompt-logs/Xan-Cannon.md`
