@@ -16,6 +16,8 @@ Players should be able to explain how infrastructure choices affect city growth,
 
 ## OUTPUTS:
 - City Happiness or Happiness of the Population is decided by having both enough utilities being supplied and having as little infrastructure listed as deteriorated as possible.
+- Population growth based off size of infrastructure construction/upgrades. The better the infrastructure, the more people will want to move there.
+
 
 ## OUT OF SCOPE:
 
