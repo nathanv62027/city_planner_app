@@ -7,13 +7,15 @@ Players will plan out when and where to place infrastructure. They will then be 
 Players should be able to explain how infrastructure choices affect city growth, public budgets, and residents’ well-being.
 
 ## INPUTS:
-
+- City To-do List: The User chooses how to use budget to address city infrastructure needs, those needs being generated and given as options under the City To-do List. City infrastructure needs is all encompassing, including utilities, storm/sewer, roads, etc.
+- City Map: The User can choose how to organize their city, which is separated into different color coded areas representing city zones, rather than individual buildings. The user can move, shrink, and expand city zones, as well as roads.
+- Trade-offs: Cheap infrastructure will deteriorate faster, Expensive infrastructure lasts longer, and hiring more city engineer/public works staff will open more efficient options of infrastructure to the user, at the cost of additional staff. The user chooses between these and balances budget when presented with challenges.
 
 ## CALCULATIONS:
 
 
 ## OUTPUTS:
-
+- City Happiness or Happiness of the Population is decided by having both enough utilities being supplied and having as little infrastructure listed as deteriorated as possible.
 
 ## OUT OF SCOPE:
 
