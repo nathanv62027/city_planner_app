@@ -12,7 +12,12 @@ Players should be able to explain how infrastructure choices affect city growth,
 - Trade-offs: Cheap infrastructure will deteriorate faster, Expensive infrastructure lasts longer, and hiring more city engineer/public works staff will open more efficient options of infrastructure to the user, at the cost of additional staff. The user chooses between these and balances budget when presented with challenges.
 
 ## CALCULATIONS:
-
+- City Happiness: Is a percentage, starts at 100%, gets smaller by percent of infrastructure in disrepair and percent lack of utilities, gets bonuses from green spaces, green buildings, green infrastructure, etc.
+- City Population: Is an integer, starts at a random number between 100 and 1000, increases by population increase rate
+- Population Rate: Is a decimal, dependent on city happiness. If city happiness is above 50%, amongst other factors, decimal is positive, otherwise negative.
+- Time: Month to month basis, 1 month passes every minute, city happiness, city population, and population rate adjust every month on that minute
+- Infrastructure Lifetime: All infrastructure that the User implements has a lifetime before it deteriorates and is considered in disrepair. Use real world examples (like this bridge should last 20 years before it needs to be replaced/upgraded).
+- Budget: 
 
 ## OUTPUTS:
 - City Happiness or Happiness of the Population is decided by having both enough utilities being supplied and having as little infrastructure listed as deteriorated as possible.
