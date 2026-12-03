@@ -127,3 +127,8 @@ Rerun these after every change.
 14. Growth (neglect): a zone in a large city whose infrastructure is in disrepair does not reach the top level, and moves down a level after 6 months of neglect.
 15. Map views: the 2D/3D toggle (button or V key) switches views and keeps the same zoom and center. Roads and zones can be edited in 2D; clicking in 3D only shows information.
 16. Units: every number shown on screen has a unit label.
+
+## TEAM WORKFLOW:
+- Nathan created the folders and the repository, worked on the purpose/out of scope/user portions of spec.md.
+- Easton worked on inputs/calculations/outputs/screens portions of spec.md.
+- Alex worked on refining spec.md through claude. Added team workflow/validation cases in spec.md.
