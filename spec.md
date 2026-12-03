@@ -20,6 +20,8 @@ Players should be able to explain how infrastructure choices affect city growth,
 
 
 ## OUT OF SCOPE:
+- This app should not teach you how infrastructure is built (the step by step process of constructing a road for example). This is not to learn how infrastrucrure is constructed, it is supposed teach how building infrastructure affects the city/population/etc as a whole.
+- This app is not meant to teach you politics. Rather it's meant to teach you how infrastrucure works and how you budget and built it.
 
 
 ## USERS:
