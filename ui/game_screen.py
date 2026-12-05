@@ -9,8 +9,7 @@ the main task, the statistics card shows budget, happiness, and population.
 Clicking a preview card opens the panel again.
 
 The game clock (spec.md: Time) runs here: one month passes every 60 seconds
-(2 seconds with --fast). Esc pauses and resumes the clock until the pause
-menu arrives in Phase 5.
+(2 seconds with --fast).
 """
 
 import math
@@ -68,7 +67,8 @@ class GameScreen(tk.Frame):
         self._month_deadline = time.monotonic() + self.seconds_per_month
         self._paused_remaining = None
         self._clock_job = None
-        self._esc_binding = app.root.bind("<Escape>", lambda _e: self.toggle_pause(), add="+")
+        self._pause_window = None
+        self._esc_binding = app.root.bind("<Escape>", lambda _e: self.open_pause_menu(), add="+")
         self._clock_tick()
 
     # Top bar ------------------------------------------------------------
@@ -79,9 +79,7 @@ class GameScreen(tk.Frame):
         bar.pack(side="top", fill="x")
         bar.pack_propagate(False)
 
-        # Temporary: the menu button returns to the title screen.
-        # Phase 5 replaces this with the pause menu.
-        self.menu_button = FlatButton(bar, "☰  Menu", command=self.app.show_title,
+        self.menu_button = FlatButton(bar, "☰  Menu", command=self.open_pause_menu,
                                       primary=False, size=12)
         self.menu_button.pack(side="left", padx=theme.PAD_SMALL, pady=theme.PAD_SMALL)
 
@@ -93,7 +91,7 @@ class GameScreen(tk.Frame):
         self.countdown_label = tk.Label(bar, text="", font=theme.font(12),
                                         bg=c["panel"], fg=c["text_muted"])
         self.countdown_label.pack(side="left")
-        self.paused_label = tk.Label(bar, text="Paused  •  press Esc to resume",
+        self.paused_label = tk.Label(bar, text="Paused  •  resume from Menu",
                                      font=theme.font(12, "bold"), bg=c["accent"], fg="#ffffff",
                                      padx=theme.PAD_SMALL, pady=2)
 
@@ -297,6 +295,52 @@ class GameScreen(tk.Frame):
         """Advance the simulation by one month and show the new numbers."""
         sim.advance_month(self.state)
         self.refresh_stats()
+        if self.state.month_index % 12 == 0:
+            if not self.app.save_slot("autosave", notify=False):
+                return
+
+    def open_pause_menu(self):
+        """Pause the clock and show save, open, resume, and title actions."""
+        if self._pause_window is not None and self._pause_window.winfo_exists():
+            return
+        self.pause()
+        c = theme.COLORS
+        window = tk.Toplevel(self)
+        self._pause_window = window
+        window.title("Menu")
+        window.configure(bg=c["bg"])
+        window.resizable(False, False)
+        window.transient(self.app.root)
+        window.grab_set()
+        window.protocol("WM_DELETE_WINDOW", self._resume_from_menu)
+
+        tk.Label(window, text="Paused", font=theme.font(20, "bold"),
+                 bg=c["bg"], fg=c["text"]).pack(padx=theme.PAD * 2, pady=(theme.PAD, 4))
+
+        def menu_button(text, command, primary=False):
+            button = FlatButton(window, text, command=command, primary=primary, width=22)
+            button.pack(fill="x", padx=theme.PAD, pady=4)
+            return button
+
+        menu_button("Resume", self._resume_from_menu)
+        menu_button("Save Game", lambda: self.app.open_save_dialog("save", parent=window))
+        menu_button(
+            "Load Game",
+            lambda: self.app.open_save_dialog(
+                "load", parent=window, on_loaded=self._open_loaded_state))
+        menu_button("Quit to Title", self.app.return_to_title)
+
+    def _resume_from_menu(self):
+        if self._pause_window is not None and self._pause_window.winfo_exists():
+            self._pause_window.destroy()
+        self._pause_window = None
+        self.resume()
+
+    def _open_loaded_state(self, state):
+        if self._pause_window is not None and self._pause_window.winfo_exists():
+            self._pause_window.destroy()
+        self._pause_window = None
+        self.app.open_saved_game(state)
 
     def toggle_pause(self):
         if self.paused:

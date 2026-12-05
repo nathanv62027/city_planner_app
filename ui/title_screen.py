@@ -44,13 +44,16 @@ class TitleScreen(tk.Frame):
 
         # Each button is its own canvas item, so the image shows in the gaps between them.
         self.new_button = FlatButton(self.canvas, "New City", command=app.show_game, width=16)
-        self.continue_button = FlatButton(self.canvas, "Continue", primary=False, width=16)
-        self.load_button = FlatButton(self.canvas, "Load", primary=False, width=16)
+        self.continue_button = FlatButton(self.canvas, "Continue", command=app.continue_game,
+                                          primary=False, width=16)
+        self.load_button = FlatButton(
+            self.canvas, "Load", command=lambda: app.open_save_dialog("load"),
+            primary=False, width=16)
         self._buttons = [self.new_button, self.continue_button, self.load_button]
         self._button_items = [self.canvas.create_window(0, BUTTONS_Y, window=b, anchor="n")
                               for b in self._buttons]
 
-        # Continue and Load stay greyed out until a save exists (saves come in Phase 5).
+        # Continue and Load stay greyed out until a save exists.
         saves_exist = has_any_save(app.saves_dir)
         self.continue_button.set_enabled(saves_exist)
         self.load_button.set_enabled(saves_exist)

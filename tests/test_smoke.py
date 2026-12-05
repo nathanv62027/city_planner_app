@@ -70,15 +70,50 @@ class TitleScreenTests(unittest.TestCase):
             self.assertTrue(app.screen.continue_button.enabled)
             self.assertTrue(app.screen.load_button.enabled)
 
-    def test_new_city_opens_game_screen_and_menu_returns(self):
+    def test_continue_opens_the_saved_city(self):
+        from game.saves import save_game
+        from game.state import new_game
+        from ui.game_screen import GameScreen
+        with tempfile.TemporaryDirectory() as tmp:
+            save_game(new_game(population=1_234), "slot1", tmp)
+            app = self.make_app(Path(tmp))
+            app.screen.continue_button._on_click(None)
+            self.assertIsInstance(app.screen, GameScreen)
+            self.assertEqual(app.state.population, 1_234)
+
+    def test_load_opens_selected_city(self):
+        from game.saves import save_game
+        from game.state import new_game
+        from ui.game_screen import GameScreen
+        from ui.widgets import FlatButton
+        with tempfile.TemporaryDirectory() as tmp:
+            save_game(new_game(population=567), "slot1", tmp)
+            app = self.make_app(Path(tmp))
+            dialog = app.screen.load_button._command()
+            open_button = next(
+                child
+                for card in dialog.winfo_children()
+                for child in card.winfo_children()
+                if isinstance(child, FlatButton) and child["text"] == "Open"
+            )
+            open_button._on_click(None)
+            self.assertIsInstance(app.screen, GameScreen)
+            self.assertEqual(app.state.population, 567)
+
+    def test_menu_pauses_and_return_to_title_saves_city(self):
         from ui.game_screen import GameScreen
         from ui.title_screen import TitleScreen
         with tempfile.TemporaryDirectory() as tmp:
             app = self.make_app(Path(tmp))
             app.screen.new_button._on_click(None)
             self.assertIsInstance(app.screen, GameScreen)
-            app.screen.menu_button._on_click(None)
+            screen = app.screen
+            screen.menu_button._on_click(None)
+            self.assertTrue(screen.paused)
+            self.assertTrue(screen._pause_window.winfo_exists())
+            app.return_to_title()
             self.assertIsInstance(app.screen, TitleScreen)
+            self.assertTrue((Path(tmp) / "autosave.json").is_file())
 
 
 if __name__ == "__main__":

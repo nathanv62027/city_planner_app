@@ -152,6 +152,11 @@ class ClockAndStatsTests(unittest.TestCase):
         self.assertEqual(s.stat_values["budget"]["text"], "$1,030,000")
         self.assertEqual(s.stat_values["population"]["text"], "1,050 people")
 
+    def test_autosaves_every_twelve_months(self):
+        self.screen.state.month_index = 11
+        self.screen.run_month()
+        self.assertTrue((Path(self._tmp.name) / "autosave.json").is_file())
+
     def test_normal_speed_is_60_seconds(self):
         self.assertEqual(self.screen.seconds_per_month, 60)
 
@@ -181,10 +186,14 @@ class ClockAndStatsTests(unittest.TestCase):
         self.assertAlmostEqual(left, 12.0, delta=0.5)
         self.assertFalse(s.paused_label.winfo_manager())
 
-    def test_leaving_screen_stops_clock(self):
+    def test_menu_pauses_and_title_exit_autosaves(self):
         s = self.screen
-        s.menu_button._on_click(None)  # back to the title screen
+        s.menu_button._on_click(None)
+        self.assertTrue(s.paused)
+        self.assertTrue(s._pause_window.winfo_exists())
+        self.app.return_to_title()
         self.assertIsNone(s._clock_job)
+        self.assertTrue((Path(self._tmp.name) / "autosave.json").is_file())
 
 
 class FastOptionTests(unittest.TestCase):

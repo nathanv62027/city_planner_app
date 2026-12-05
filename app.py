@@ -14,11 +14,13 @@ Testing options (not part of normal play):
 import argparse
 import sys
 import tkinter as tk
+from tkinter import messagebox
 
-from game.saves import SAVES_DIR
+from game.saves import SAVE_SLOTS, SAVES_DIR, has_any_save, latest_save_slot, load_game, save_game
 from game.state import new_game
 from ui import theme
 from ui.game_screen import GameScreen
+from ui.save_dialog import SaveSlotDialog
 from ui.title_screen import TitleScreen
 
 MIN_PYTHON = (3, 10)
@@ -60,6 +62,45 @@ class App:
         """Start a new city and open the game screen."""
         self.state = new_game(population=self.options.population, budget=self.options.budget)
         self._switch(GameScreen)
+
+    def open_saved_game(self, state):
+        """Open an already loaded city."""
+        self.state = state
+        self._switch(GameScreen)
+
+    def continue_game(self):
+        slot = latest_save_slot(self.saves_dir)
+        if slot is None:
+            if has_any_save(self.saves_dir):
+                messagebox.showerror("Could not open city", "No readable city save was found.",
+                                     parent=self.root)
+            return
+        try:
+            self.open_saved_game(load_game(slot, self.saves_dir))
+        except (OSError, ValueError, TypeError, KeyError) as error:
+            messagebox.showerror("Could not open city", str(error), parent=self.root)
+
+    def open_save_dialog(self, mode, parent=None, on_loaded=None):
+        return SaveSlotDialog(parent or self.root, self, mode, on_loaded)
+
+    def load_slot(self, slot):
+        return load_game(slot, self.saves_dir)
+
+    def save_slot(self, slot, notify=True):
+        try:
+            save_game(self.state, slot, self.saves_dir)
+        except (OSError, ValueError, TypeError) as error:
+            messagebox.showerror("Could not save city", str(error), parent=self.root)
+            return False
+        if notify:
+            messagebox.showinfo("City saved", f"Saved to {SAVE_SLOTS[slot]}.", parent=self.root)
+        return True
+
+    def return_to_title(self):
+        if not self.save_slot("autosave", notify=False):
+            return False
+        self.show_title()
+        return True
 
 
 def non_negative_int(text):

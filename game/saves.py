@@ -1,23 +1,150 @@
-"""Save files (spec.md: SAVE AND PAUSE MENU).
+"""Save and load complete city states as JSON files."""
 
-Phase 1 only needs to know whether any save exists, so the title screen can
-enable or grey out Continue and Load. Saving and loading come in Phase 5.
-"""
-
+import json
+import math
+from dataclasses import asdict, fields, is_dataclass
+from datetime import datetime
 from pathlib import Path
+from types import SimpleNamespace
 
-# saves/ sits next to app.py, whatever folder the app is started from.
+from game.citymap import CityMap, Road, Zone
+from game.state import GameState, format_date
+
 SAVES_DIR = Path(__file__).resolve().parent.parent / "saves"
-
+SAVE_SLOTS = {
+    "slot1": "Slot 1",
+    "slot2": "Slot 2",
+    "slot3": "Slot 3",
+    "autosave": "Autosave",
+}
 SETTINGS_FILE = "settings.json"
 
 
+def _slot_path(slot, saves_dir):
+    if slot not in SAVE_SLOTS:
+        raise ValueError(f"Unknown save slot: {slot}")
+    return Path(saves_dir) / f"{slot}.json"
+
+
+def _item_data(item):
+    if is_dataclass(item):
+        return asdict(item)
+    if hasattr(item, "__dict__"):
+        return vars(item)
+    raise TypeError(f"Cannot save infrastructure item: {item!r}")
+
+
+def save_game(state, slot, saves_dir=SAVES_DIR):
+    """Write a complete game state to a named slot and return its path."""
+    data = asdict(state)
+    data["infrastructure"] = [_item_data(item) for item in state.infrastructure]
+    payload = {
+        "version": 1,
+        "saved_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "state": data,
+    }
+    path = _slot_path(slot, saves_dir)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary_path = path.with_suffix(".tmp")
+    temporary_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    temporary_path.replace(path)
+    return path
+
+
+def load_game(slot, saves_dir=SAVES_DIR):
+    """Load a game state from a named slot."""
+    path = _slot_path(slot, saves_dir)
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(payload, dict) or not isinstance(payload.get("state"), dict):
+        raise ValueError("The save file does not contain a valid city.")
+
+    data = payload["state"]
+    map_data = data.get("city_map")
+    if not isinstance(map_data, dict):
+        raise ValueError("The save file is missing the city map.")
+    if (not isinstance(map_data.get("zones", []), list)
+            or not isinstance(map_data.get("roads", []), list)):
+        raise ValueError("The save file contains an invalid city map.")
+    if not isinstance(data.get("infrastructure", []), list):
+        raise ValueError("The save file contains invalid infrastructure.")
+
+    integer_fields = ("month_index", "population", "staff")
+    numeric_fields = ("happiness", "population_rate", "budget", "budget_penalty",
+                      "last_income", "last_expenses")
+    for key in integer_fields:
+        value = data.get(key)
+        if key in data and (
+                not isinstance(value, int) or isinstance(value, bool) or value < 0):
+            raise ValueError(f"The save file contains an invalid {key.replace('_', ' ')}.")
+    for key in numeric_fields:
+        value = data.get(key)
+        if key in data and (
+                not isinstance(value, (int, float)) or isinstance(value, bool)
+                or (isinstance(value, float) and not math.isfinite(value))):
+            raise ValueError(f"The save file contains an invalid {key.replace('_', ' ')}.")
+
+    map_fields = {item.name for item in fields(CityMap)}
+    city_map = CityMap(**{key: value for key, value in map_data.items() if key in map_fields})
+    city_map.zones = [Zone(**zone) for zone in map_data.get("zones", [])]
+    city_map.roads = [Road(**road) for road in map_data.get("roads", [])]
+
+    state_fields = {item.name for item in fields(GameState)}
+    state_data = {key: value for key, value in data.items() if key in state_fields}
+    state_data["city_map"] = city_map
+    state_data["infrastructure"] = [
+        SimpleNamespace(**item) for item in data.get("infrastructure", [])
+    ]
+    return GameState(**state_data)
+
+
+def list_saves(saves_dir=SAVES_DIR):
+    """Return display details for each save slot."""
+    slots = []
+    for slot, label in SAVE_SLOTS.items():
+        path = _slot_path(slot, saves_dir)
+        details = {"slot": slot, "label": label, "exists": path.is_file()}
+        if details["exists"]:
+            try:
+                payload = json.loads(path.read_text(encoding="utf-8"))
+                if not isinstance(payload, dict) or not isinstance(payload.get("state"), dict):
+                    raise ValueError("Invalid save structure")
+                state = payload["state"]
+                saved_at = payload.get("saved_at", "")
+                population = state.get("population", 0)
+                budget = state.get("budget", 0)
+                if not isinstance(saved_at, str):
+                    saved_at = ""
+                if not isinstance(population, int) or isinstance(population, bool):
+                    raise ValueError("Invalid population")
+                if (not isinstance(budget, (int, float)) or isinstance(budget, bool)
+                        or (isinstance(budget, float) and not math.isfinite(budget))):
+                    raise ValueError("Invalid budget")
+                details.update({
+                    "saved_at": saved_at or "Unknown",
+                    "sort_time": (saved_at, path.stat().st_mtime_ns),
+                    "city_name": state.get("city_name", "Unknown city"),
+                    "date": _date_text(state.get("month_index", 0)),
+                    "population": population,
+                    "budget": budget,
+                })
+            except (OSError, ValueError, KeyError, TypeError):
+                details["error"] = "Save file could not be read"
+        slots.append(details)
+    return slots
+
+
+def latest_save_slot(saves_dir=SAVES_DIR):
+    """Return the most recently saved slot, or None when no saves exist."""
+    saves = [item for item in list_saves(saves_dir) if item["exists"] and "error" not in item]
+    if not saves:
+        return None
+    return max(saves, key=lambda item: item.get("sort_time", ("", 0)))["slot"]
+
+
+def _date_text(month_index):
+    return format_date(int(month_index))
+
+
 def has_any_save(saves_dir=SAVES_DIR):
-    """True if the saves folder holds at least one game save."""
-    folder = Path(saves_dir)
-    if not folder.is_dir():
-        return False
-    return any(
-        p.is_file() and p.suffix == ".json" and p.name != SETTINGS_FILE
-        for p in folder.iterdir()
-    )
+    """True if any supported game save exists."""
+    return any(item["exists"] for item in list_saves(saves_dir))
