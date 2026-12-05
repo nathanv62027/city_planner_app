@@ -13,7 +13,7 @@ from pathlib import Path
 
 from game import saves
 
-MODULES = ["app", "game.saves", "game.state", "game.sim", "game.units", "game.growth", "ui.theme", "ui.widgets", "ui.title_screen", "ui.game_screen"]
+MODULES = ["app", "game.saves", "game.state", "game.sim", "game.units", "game.growth", "game.citymap", "ui.theme", "ui.widgets", "ui.title_screen", "ui.game_screen", "ui.map_2d"]
 
 
 class ImportTests(unittest.TestCase):

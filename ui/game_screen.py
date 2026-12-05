@@ -19,10 +19,10 @@ import tkinter as tk
 
 from game import growth, sim, units
 from ui import theme
+from ui.map_2d import MapView2D
 from ui.widgets import FlatButton
 
 TOP_BAR_HEIGHT = 52     # pixels
-MAP_GRID_SPACING = 40   # pixels between placeholder grid lines
 PREVIEW_MARGIN = 12     # pixels between a preview card and the map edge
 PREVIEW_WIDTH = 240     # pixels
 CLOCK_TICK_MS = 200     # milliseconds between clock checks
@@ -110,10 +110,10 @@ class GameScreen(tk.Frame):
         self.todo_placeholder = self._muted_text(
             self.todo_panel, "No tasks yet. City needs will show up here.")
 
-        # Map (center)
+        # Map (center): the 2D editing view (spec.md: MAP VIEWS)
         self.map_canvas = tk.Canvas(self.body, bg=c["map_bg"], highlightthickness=0)
         self.map_canvas.grid(row=0, column=1, sticky="nsew")
-        self.map_canvas.bind("<Configure>", self._draw_map_placeholder)
+        self.map_view = MapView2D(self.map_canvas, self.state.city_map, on_change=self.on_map_change)
 
         # Statistics (right). The arrow collapses it toward the right edge.
         self.stats_panel, self.stats_collapse_button = self._panel(
@@ -242,10 +242,12 @@ class GameScreen(tk.Frame):
             self.stats_panel.grid_forget()
             body.columnconfigure(2, weight=0, uniform="")
             self.stats_preview.place(relx=1.0, x=-PREVIEW_MARGIN, y=PREVIEW_MARGIN, anchor="ne", width=PREVIEW_WIDTH)
+            self.map_view.set_top_right_inset(self.stats_preview.winfo_reqheight() + PREVIEW_MARGIN)
         else:
             self.stats_panel.grid(row=0, column=2, sticky="nsew")
             body.columnconfigure(2, weight=1, uniform="cols")
             self.stats_preview.place_forget()
+            self.map_view.set_top_right_inset(0)
 
         map_weight = 2 + int(self.todo_collapsed) + int(self.stats_collapsed)
         body.columnconfigure(1, weight=map_weight, uniform="cols")
@@ -327,7 +329,12 @@ class GameScreen(tk.Frame):
             self.after_cancel(self._clock_job)
             self._clock_job = None
         self.app.root.unbind("<Escape>", self._esc_binding)
+        self.map_view.destroy()
         super().destroy()
+
+    def on_map_change(self):
+        """Called after any zone or road edit. Phase 4 charges construction costs here."""
+        self.refresh_stats()
 
     # To-do preview -------------------------------------------------------------
 
@@ -336,17 +343,3 @@ class GameScreen(tk.Frame):
         self.todo_preview_task.configure(text=main_task or "No tasks yet")
         noun = "task" if task_count == 1 else "tasks"
         self.todo_preview_count.configure(text=f"{task_count} {noun} waiting")
-
-    # Map placeholder ---------------------------------------------------------
-    def _draw_map_placeholder(self, event):
-        """Faint grid and a note until the real map arrives in Phase 3."""
-        c = theme.COLORS
-        canvas = self.map_canvas
-        canvas.delete("placeholder")
-        w, h = event.width, event.height
-        for x in range(0, w, MAP_GRID_SPACING):
-            canvas.create_line(x, 0, x, h, fill=c["block"], tags="placeholder")
-        for y in range(0, h, MAP_GRID_SPACING):
-            canvas.create_line(0, y, w, y, fill=c["block"], tags="placeholder")
-        canvas.create_text(w / 2, h / 2, text="City map", font=theme.font(16, "bold"),
-                           fill=c["text_muted"], tags="placeholder")

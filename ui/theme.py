@@ -22,6 +22,10 @@ DARK = {
     "border": "#2e3646",
     "good": "#5fbf7a",        # rising numbers (growth)
     "bad": "#f06a6a",         # falling numbers, negative budget
+    # Map
+    "land": "#1f2532",        # map area
+    "void": "#12151b",        # outside the map's edge
+    "grid": "#272e3b",        # grid lines
     # Zone colors (muted)
     "residential": "#5fa36a",
     "commercial": "#4c8df6",
@@ -57,3 +61,11 @@ def setup_fonts(root):
 def font(size=12, weight="normal"):
     """Font tuple for a widget, e.g. font(28, "bold")."""
     return (FONT_FAMILY, size, weight)
+
+
+def blend(color, other, amount):
+    """Mix two "#rrggbb" colors. amount 0 = color, 1 = other."""
+    a = [int(color[i:i + 2], 16) for i in (1, 3, 5)]
+    b = [int(other[i:i + 2], 16) for i in (1, 3, 5)]
+    mixed = [round(x + (y - x) * amount) for x, y in zip(a, b)]
+    return "#" + "".join(f"{v:02x}" for v in mixed)

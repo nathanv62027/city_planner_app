@@ -67,7 +67,7 @@ Check:
 Validation cases: 1–3, 8, 9.
 
 ## Phase 3: 2D map and editing
-Build: `map_2d.py`. Grid scale: 1 cell = 330 feet (1/16 mile) per side, so 1 cell ≈ 2.5 acres. Draw zones (residential green, commercial blue, industrial amber, park dark green) by dragging. Select a zone to move or resize it by its corner handles. Draw roads cell to cell. Zoom with the mouse wheel, pan by dragging empty space (or right-drag), compass in the top-right corner. Labels show zone size in acres and road length in miles.
+Build: `map_2d.py`. Grid scale: 1 cell = 330 feet (1/16 mile) per side, so 1 cell ≈ 2.5 acres; map is 640 × 640 cells (40 × 40 miles). Pan and zoom work with a trackpad (Tk 9 `<TouchpadScroll>`) and a mouse. Draw zones (residential green, commercial blue, industrial amber, park dark green) by dragging. Select a zone to move or resize it by its corner handles. Draw roads cell to cell. Zoom with the mouse wheel, pan by dragging empty space (or right-drag), compass in the top-right corner. Labels show zone size in acres and road length in miles.
 Tests: `test_map_geometry.py` covers cell↔acres/miles conversion, zone overlap rejection, and road length.
 Check:
 - [ ] Draw one zone of each type: correct colors, size label in acres.
@@ -78,13 +78,33 @@ Validation cases: 1–3, 8, 9.
 
 ## Phase 4: Infrastructure, to-do list, trade-offs
 Build: `catalog.py` with real-world lifetimes from spec (asphalt road 15 years vs concrete 30 years, bridge 50 years, water main 50–75 years, sewer 50 years, streetlights 20 years) and cheap/expensive options with costs ($) and upkeep (0.5% of cost per month). `todo.py` generates needs (for example "water main break on W 3rd St") shown as cards on the left and as round pins on the map; clicking either highlights both. Build/repair actions with a spending limit. Infrastructure ages each month; when its age passes its lifetime it is in disrepair (upkeep doubles, it shows red on the map, happiness drops). Utility coverage per zone feeds happiness. Hire/fire staff ($7,000 per staff member per month); more staff unlocks better options.
+**Construction cost and time (added Dec 4):** building a zone or road is no longer instant.
+- When the user finishes drawing a zone or road, a notice shows what it will cost ($) and how long it will take (months), with Build and Cancel. Build pays the cost right away (spending limit applies).
+- While under construction, the zone or road shows on the map with an "Under construction" look and the months left; it doesn't count for growth, utilities, or road access until it's done. The to-do preview can show the next project to finish.
+- Use realistic costs and times (user's choice), and raise the starting budget and income to match, e.g. starting budget $25,000,000 and tax per resident closer to real city revenue (about $150 per resident per month). Update spec.md CALCULATIONS and validation cases 2 and 9 when these change. Starting estimates to check during Phase 4:
+
+    | Project | Cost | Time |
+    |---|---|---|
+    | Road (2-lane, asphalt) | about $3,000,000 per mile | about 2 months + 6 months per mile |
+    | Road (2-lane, concrete, lasts longer) | about $5,000,000 per mile | about 3 months + 8 months per mile |
+    | Residential zone (grading, local streets, water/sewer hookups) | about $40,000 per acre | about 4 months + 1 month per 7 acres |
+    | Commercial zone | about $60,000 per acre | about 6 months + 1 month per 5 acres |
+    | Industrial zone | about $50,000 per acre | about 6 months + 1 month per 6 acres |
+    | Park | about $25,000 per acre | about 3 months + 1 month per 10 acres |
+
+  Example: a 60-acre residential zone costs about $2,400,000 and takes about 13 months (13 minutes of play at normal speed).
+- Moving or resizing a finished zone or road counts as new construction for the added part; bulldozing is free and instant.
+- The starter town is already built.
 Tests: `test_catalog.py` (lifetimes, upkeep), `test_disrepair.py` (aging, doubled upkeep, happiness drop), and spending limit refused.
+Tests also: `test_construction.py` (cost and time formulas for each type and size, cost paid on Build, nothing charged on Cancel, project finishes after the right number of months, unfinished projects don't count).
 Check:
 - [ ] To-do items appear as cards and as matching pins on the map.
 - [ ] Fix an item with the cheap option and then the expensive one: costs and lifetimes differ and are labeled ($, years).
 - [ ] `--budget 1000`: an expensive project can't be started (the button is disabled with a message).
 - [ ] `--fast`: a 15-year asphalt road goes into disrepair after 180 months (about 6 minutes at `--fast`). Happiness drops and expenses rise.
 - [ ] Hiring staff unlocks a new option and adds $7,000 per month to expenses.
+- [ ] Draw a 60-acre residential zone: a notice shows about $2,400,000 and about 13 months; Cancel adds nothing and charges nothing; Build charges the cost.
+- [ ] `--fast`: the new zone shows "Under construction" and finishes after its months have passed.
 Validation cases: 1–3, 8–11.
 
 ## Phase 5: Pause menu, saves, settings

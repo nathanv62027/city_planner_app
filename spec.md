@@ -61,8 +61,22 @@ Buildings on the map show how developed each zone is. Two things decide a zone's
 ## MAP VIEWS:
 The map can be shown in 2D or 3D. Both views show the same city and keep the same zoom and center point when switching.
 - 2D view (top-down): flat zones, roads, and utility lines on a light grid. This is the editing view: drawing and moving roads, resizing zones, and placing utilities happen here. Road lengths are shown in miles and zone sizes in acres.
+    - Map scale: the map is a grid of 640 x 640 cells (40 miles x 40 miles). Each cell is 330 feet (1/16 mile) on a side, so one cell is 2.5 acres.
+    - A new city starts as a small town in the middle of the map: Main St and Center Ave crossing, two residential zones, one commercial, one industrial, and a park.
+    - Tools (bottom-left corner of the map, opposite the zoom buttons): Select, Residential, Commercial, Industrial, Park, Road, Bulldoze.
+    - Zones are drawn by dragging a rectangle. Zones cannot overlap each other or a road.
+    - Editing (Select tool): click a zone or road first to select it. Once selected, drag it to move it, or drag its corner or end handles to resize a zone or lengthen/shorten a road. Dragging anything that isn't selected pans the map instead, so nothing moves by accident. Clicking empty map space clears the selection.
+    - Roads are straight (horizontal or vertical) and at least 2 cells (660 feet) long. Roads can cross other roads but cannot go through zones or run along another road. New roads get street names (1st St, 2nd St for east-west; 1st Ave, 2nd Ave for north-south).
+    - Bulldoze, or the Delete key on a selected item, removes a zone or road.
+    - While drawing, an outline shows where the zone or road will go (blue if it fits, red if it doesn't) with its size in acres or length in miles.
+    - The top of the map shows total road length (miles) and zoned land (acres).
 - 3D view (isometric 2.5D): the map is tilted and buildings are drawn as extruded blocks with shaded sides, like a modern dark-mode map app. This view shows city growth. Clicking a zone or building shows its information but does not edit it.
-- Both views: zoom with the mouse wheel, pan by dragging, a compass/north arrow in the top-right corner, and street labels.
+- Both views: a compass/north arrow in the top-right corner. Roads are plain (no center lines, no labels) and are drawn underneath zones so zone outlines are never covered.
+- Labels: each zone shows its initial (R = residential, C = commercial, I = industrial, P = park) in the same color as its outline. Selecting a zone or road shows a small card just above it with its full label: zone type and size in acres, or street name and length in miles.
+- Moving around works with a trackpad or a mouse:
+    - Zoom: two-finger scroll on a trackpad (like Apple or Google Maps; gentle, about 0.4% per pixel scrolled), the mouse wheel, the + / − buttons (bottom-right corner), or the + and − keys. Zoomed all the way out, the whole map fits on screen.
+    - Pan: click and drag the map (Select tool), right-drag with any tool, or the arrow keys.
+    - No instructions are shown on the map itself.
 
 ## VISUAL STYLE:
 The app looks simple and modern, like a dark-mode navigation map:

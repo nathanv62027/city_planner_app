@@ -16,6 +16,7 @@ class FlatButton(tk.Label):
         self._command = command
         self._primary = primary
         self._enabled = True
+        self._size = size
         super().__init__(
             parent,
             text=text,
@@ -59,6 +60,12 @@ class FlatButton(tk.Label):
     def set_enabled(self, enabled):
         self._enabled = bool(enabled)
         self.configure(cursor="hand2" if self._enabled else "arrow")
+        self._paint()
+
+    def set_primary(self, primary):
+        """Switch between the blue (primary) and grey look, e.g. for the selected tool."""
+        self._primary = bool(primary)
+        self.configure(font=theme.font(self._size, "bold" if self._primary else "normal"))
         self._paint()
 
     @property

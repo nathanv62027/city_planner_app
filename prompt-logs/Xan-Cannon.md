@@ -113,3 +113,49 @@
 
 **Summary of response:** Committed and pushed Phase 1 (4fb9b1a). Built Phase 2: game state, monthly simulation (happiness, population rate, budget, negative-budget penalty), unit-label formatting, city tier, a 60-second month clock with a countdown, Esc to pause/resume, live stats with units, and testing options (--fast, --population, --budget). 43 unittest tests pass; in the real window one month passed at 60 seconds (validation case 3) and pausing froze the stats (case 4). Updated spec.md with the countdown, month order, and testing options. Phase 2 not committed yet, waiting for review.
 **Files changed:** `app.py`, `game/state.py`, `game/sim.py`, `game/units.py`, `game/growth.py`, `ui/game_screen.py`, `ui/theme.py`, `tests/test_sim.py`, `tests/test_game_screen.py`, `tests/test_smoke.py`, `spec.md`, `prompt-logs/Xan-Cannon.md`
+
+## 2026-12-04 18:12 (local time)
+**Prompt:**
+> commit and start phase 3
+
+**Summary of response:** Committed and pushed Phase 2 (54e0ea0). Built Phase 3: a city map model (64 x 64 grid of 330-foot cells, zones, straight named roads, placement rules, starter town) and a 2D map view with tools (Select, 4 zone types, Road, Bulldoze), drawing/moving/resizing zones and roads with fit previews, acres/miles labels, zoom and pan, compass, and collapsed-panel layout. 76 unittest tests pass; real-window mouse drags drew a 1.00-mile road and a zone, and redraws took about 8-11 ms with 52 items. Updated spec.md with the map scale, tools, and rules. Phase 3 not committed yet, waiting for review.
+**Files changed:** `game/citymap.py`, `game/state.py`, `game/units.py`, `ui/map_2d.py`, `ui/game_screen.py`, `ui/theme.py`, `ui/widgets.py`, `tests/test_citymap.py`, `tests/test_map_view.py`, `tests/test_smoke.py`, `spec.md`, `prompt-logs/Xan-Cannon.md`
+
+## 2026-12-04 18:25 (local time)
+**Prompt:**
+> 1. make the grid space be 10x larger.
+> 2. the zoom in and panning features don't work, please fix
+> 3. get rid of the dashed lines on the roads. also when the roads are vertical, the text box background leaks off the road on the left and right. please fix this .
+> 4. nudge down the tool selection to the bottom left of the map just like how the zoom buttons (+/-) are on the bottom right.
+> 5. let me know if this would fit better in another phase: I want to add a construction time to buildings. whenever you build a zone, there should be a notice of the cost and time it will take. make it realistic to the time it would take in real life based on the zone type and the size (acres) or length it is. if this isn't a good spot to make this feature, add into our build plan.
+
+**Summary of response:** Asked three questions (chose 640 x 640 cells, trackpad scroll pans, realistic costs with a bigger budget). Made the map 640 x 640 cells (40 x 40 miles) with the starter town centered and a farther zoom-out; fixed pan/zoom on Mac trackpads (Tk 9 sends <TouchpadScroll>, which wasn't handled) and added Command/Ctrl+scroll zoom, + / - keys, and arrow-key panning; removed road center dashes and the label background box; moved the tool palette to the bottom-left. Construction cost and time fits Phase 4 (costs, spending limit), so it was added to PLAN.md with realistic starting estimates instead of built now. 84 tests pass; real-window input checks passed. Not committed yet, waiting for review.
+**Files changed:** `game/citymap.py`, `ui/map_2d.py`, `ui/theme.py`, `tests/test_citymap.py`, `tests/test_map_view.py`, `spec.md`, `PLAN.md`, `prompt-logs/Xan-Cannon.md`
+
+## 2026-12-04 19:03 (local time)
+**Prompt:**
+> 1. Have scrolling zoom in and out be the two finger scroll like apple or google maps. Make it less sensitive than it currently is with the cmd + scroll. Click and drag to pan. Make it so that if I can't click and drag roads and zones. Get rid of instructions in the lower portion of the map.
+
+**Summary of response:** Asked how editing should work; the user chose: click a zone or road to select it first, then drag to move/resize; otherwise click-and-drag pans. Made two-finger trackpad scroll zoom smoothly (0.4% per pixel, much gentler than the old Command+scroll), click-and-drag pan the map (dragging unselected zones/roads pans instead of moving them), and removed the instructions at the bottom of the map. 88 tests pass and real-window event checks passed; spec.md updated. Not committed yet, waiting for review.
+**Files changed:** `ui/map_2d.py`, `tests/test_map_view.py`, `spec.md`, `prompt-logs/Xan-Cannon.md`
+
+## 2026-12-04 19:17 (local time)
+**Prompt:**
+> Instead of labeling each zone and road how it is right now do the following changes:
+>
+> 1. zones are labeled with an initial. R for residential, C for commercial, etc.
+> 2. make the inititals match the color of the outlined zones
+> 3. roads should be moved behind graphics of zones. looks like the outlines of zones are getting slightly cut off. Get rid of road labels.
+> 4. labels can be seen when you select the zone or road
+>
+> ask me any questions before moving forward
+
+**Summary of response:** Asked where the selection label should go (chose a card just above the selected item). Zones now show an initial (R, C, I, P) in their outline color, roads are drawn under zones with zone outlines inset so they are never cut off, road labels are removed, and selecting a zone or road shows an info card with its type and acres or name and miles. 94 tests pass; checked in a screenshot. spec.md updated. Not committed yet, waiting for review.
+**Files changed:** `ui/map_2d.py`, `game/citymap.py`, `tests/test_map_view.py`, `spec.md`, `prompt-logs/Xan-Cannon.md`
+
+## 2026-12-04 19:31 (local time)
+**Prompt:**
+> commit.
+
+**Summary of response:** Committed and pushed Phase 3 (2D map and editing, with the follow-up changes: 640 x 640 map, trackpad zoom, click-and-drag pan, click-to-select editing, zone initials, selection info card, construction cost/time added to the Phase 4 plan). Did not start Phase 4.
+**Files changed:**  (plus the Phase 3 files listed in the entries above, committed now)

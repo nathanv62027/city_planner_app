@@ -1,7 +1,7 @@
 """The whole game state in one object (spec.md: CALCULATIONS).
 
-Phase 2 holds the city-wide numbers. Zones, roads, and infrastructure are
-added in Phases 3 and 4. Everything here is plain data so Phase 5 can save it
+Holds the city-wide numbers and the city map (zones and roads).
+Infrastructure is added in Phase 4. Everything here is plain data so Phase 5 can save it
 to JSON.
 """
 
@@ -9,6 +9,7 @@ import random
 from dataclasses import dataclass, field
 
 from game import sim
+from game.citymap import CityMap, starter_map
 
 # Starting values from spec.md
 START_POPULATION_MIN = 100        # people
@@ -37,6 +38,7 @@ class GameState:
     # Phase 4 fills this with built infrastructure. Each item needs
     # build_cost ($) and in_disrepair (bool).
     infrastructure: list = field(default_factory=list)
+    city_map: CityMap = field(default_factory=CityMap)
 
     @property
     def date_text(self):
@@ -61,6 +63,7 @@ def new_game(rng=None, population=None, budget=None):
     state = GameState(
         population=int(population),
         budget=float(START_BUDGET if budget is None else budget),
+        city_map=starter_map(),
     )
     state.population_rate = sim.population_rate(state.happiness)
     return state

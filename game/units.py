@@ -48,3 +48,14 @@ def seconds(count):
     """1 second / 42 seconds"""
     count = round(count)
     return f"{count} {'second' if count == 1 else 'seconds'}"
+
+
+def acres(value):
+    """2.5 acres / 1 acre (one decimal place)."""
+    value = round(value, 1)
+    return f"{value:,.1f} {'acre' if value == 1 else 'acres'}"
+
+
+def miles(value):
+    """1.00 miles / 0.06 miles (two decimal places)."""
+    return f"{value:,.2f} miles"
