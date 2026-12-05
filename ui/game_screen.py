@@ -1,0 +1,254 @@
+"""In-game screen (spec.md: SCREENS).
+
+Layout: a top bar, then three columns: to-do list (1/4 width), city map
+(1/2 width), and city statistics (1/4 width).
+
+Either side panel can be collapsed to give the map more room. A collapsed
+panel becomes a small preview card floating on the map: the to-do card shows
+the main task, the statistics card shows budget, happiness, and population.
+Clicking a preview card opens the panel again.
+
+Phase 1 only builds the layout; later phases fill in the stats, map, and
+to-do list through set_stat() and set_todo_summary().
+"""
+
+import tkinter as tk
+
+from ui import theme
+from ui.widgets import FlatButton
+
+TOP_BAR_HEIGHT = 52     # pixels
+MAP_GRID_SPACING = 40   # pixels between placeholder grid lines
+PREVIEW_MARGIN = 12     # pixels between a preview card and the map edge
+PREVIEW_WIDTH = 240     # pixels
+
+# Stat names with their units (spec.md: label every number). Values arrive in Phase 2.
+STAT_ROWS = [
+    "Budget remaining ($)",
+    "Happiness (%)",
+    "Population (people)",
+    "Growth rate (% per month)",
+    "Monthly income ($ per month)",
+    "Monthly expenses ($ per month)",
+    "City tier",
+]
+# The main statistics shown on the collapsed preview card: (stat name, short label).
+PREVIEW_STATS = [
+    ("Budget remaining ($)", "Budget ($)"),
+    ("Happiness (%)", "Happiness (%)"),
+    ("Population (people)", "Population (people)"),
+]
+NO_VALUE = "—"  # em dash shown until a value exists
+ARROW_LEFT = "❮"   # collapse toward the left / open to the left
+ARROW_RIGHT = "❯"  # collapse toward the right / open to the right
+
+
+class GameScreen(tk.Frame):
+    def __init__(self, parent, app):
+        super().__init__(parent, bg=theme.COLORS["bg"])
+        self.app = app
+        self.todo_collapsed = False
+        self.stats_collapsed = False
+        self._build_top_bar()
+        self._build_body()
+        self._build_previews()
+        self.set_todo_summary(None, 0)
+        self._apply_layout()
+
+    # Top bar ------------------------------------------------------------
+    def _build_top_bar(self):
+        c = theme.COLORS
+        bar = tk.Frame(self, bg=c["panel"], height=TOP_BAR_HEIGHT,
+                       highlightthickness=1, highlightbackground=c["border"])
+        bar.pack(side="top", fill="x")
+        bar.pack_propagate(False)
+
+        # Temporary: the menu button returns to the title screen.
+        # Phase 5 replaces this with the pause menu.
+        self.menu_button = FlatButton(bar, "☰  Menu", command=self.app.show_title,
+                                      primary=False, size=12)
+        self.menu_button.pack(side="left", padx=theme.PAD_SMALL, pady=theme.PAD_SMALL)
+
+        self.date_label = tk.Label(bar, text="January, Year 1", font=theme.font(14, "bold"),
+                                   bg=c["panel"], fg=c["text"])
+        self.date_label.pack(side="left", padx=theme.PAD)
+
+    # Three columns --------------------------------------------------------
+    def _build_body(self):
+        c = theme.COLORS
+        self.body = tk.Frame(self, bg=c["bg"])
+        self.body.pack(side="top", fill="both", expand=True)
+        self.body.rowconfigure(0, weight=1)
+
+        # To-do list (left). The arrow collapses it toward the left edge.
+        self.todo_panel, self.todo_collapse_button = self._panel(
+            "City To-do List", ARROW_LEFT, self.collapse_todo, button_side="right")
+        self.todo_placeholder = self._muted_text(
+            self.todo_panel, "No tasks yet. City needs will show up here.")
+
+        # Map (center)
+        self.map_canvas = tk.Canvas(self.body, bg=c["map_bg"], highlightthickness=0)
+        self.map_canvas.grid(row=0, column=1, sticky="nsew")
+        self.map_canvas.bind("<Configure>", self._draw_map_placeholder)
+
+        # Statistics (right). The arrow collapses it toward the right edge.
+        self.stats_panel, self.stats_collapse_button = self._panel(
+            "City Statistics", ARROW_RIGHT, self.collapse_stats, button_side="left")
+        self.stat_values = {}
+        for name in STAT_ROWS:
+            row = tk.Frame(self.stats_panel, bg=c["panel_alt"])
+            row.pack(fill="x", padx=theme.PAD, pady=3)
+            tk.Label(row, text=name, font=theme.font(11), bg=c["panel_alt"],
+                     fg=c["text_muted"], anchor="w").pack(fill="x", padx=theme.PAD_SMALL, pady=(6, 0))
+            value = tk.Label(row, text=NO_VALUE, font=theme.font(16, "bold"), bg=c["panel_alt"],
+                             fg=c["text"], anchor="w")
+            value.pack(fill="x", padx=theme.PAD_SMALL, pady=(0, 6))
+            self.stat_values[name] = value
+
+    def _panel(self, title, arrow, command, button_side):
+        """A side panel with a title and a collapse arrow button."""
+        c = theme.COLORS
+        panel = tk.Frame(self.body, bg=c["panel"], highlightthickness=1,
+                         highlightbackground=c["border"])
+        header = tk.Frame(panel, bg=c["panel"])
+        header.pack(fill="x", padx=theme.PAD, pady=(theme.PAD, theme.PAD_SMALL))
+        button = FlatButton(header, arrow, command=command, primary=False, size=13)
+        button.configure(padx=10, pady=2)
+        button.pack(side=button_side)
+        tk.Label(header, text=title, font=theme.font(15, "bold"), bg=c["panel"],
+                 fg=c["text"], anchor="w").pack(side="left", fill="x", expand=True,
+                                                padx=(theme.PAD_SMALL if button_side == "left" else 0, 0))
+        return panel, button
+
+    def _muted_text(self, parent, text):
+        c = theme.COLORS
+        label = tk.Label(parent, text=text, font=theme.font(12), bg=c["panel"],
+                         fg=c["text_muted"], anchor="w", justify="left")
+        label.pack(fill="x", padx=theme.PAD)
+        # Wrap the text to the panel's width as it resizes.
+        parent.bind("<Configure>", lambda e: label.configure(wraplength=max(e.width - 2 * theme.PAD - 8, 50)),
+                    add="+")
+        return label
+
+    # Preview cards (shown on the map when a panel is collapsed) ---------------
+    def _build_previews(self):
+        c = theme.COLORS
+        card_bg = c["panel_alt"]
+
+        # To-do preview: the main task and how many tasks are waiting.
+        self.todo_preview = self._preview_card("City To-do List", ARROW_RIGHT)
+        self.todo_preview_task = tk.Label(self.todo_preview, font=theme.font(12, "bold"), bg=card_bg,
+                                          fg=c["text"], anchor="w", justify="left",
+                                          wraplength=PREVIEW_WIDTH - 2 * theme.PAD)
+        self.todo_preview_task.pack(fill="x", padx=theme.PAD, pady=(0, 2))
+        self.todo_preview_count = tk.Label(self.todo_preview, font=theme.font(11), bg=card_bg,
+                                           fg=c["text_muted"], anchor="w")
+        self.todo_preview_count.pack(fill="x", padx=theme.PAD, pady=(0, theme.PAD_SMALL + 4))
+        self._make_clickable(self.todo_preview, self.expand_todo)
+
+        # Statistics preview: budget, happiness, population.
+        self.stats_preview = self._preview_card("City Statistics", ARROW_LEFT)
+        self.stat_preview_values = {}
+        for name, short in PREVIEW_STATS:
+            row = tk.Frame(self.stats_preview, bg=card_bg)
+            row.pack(fill="x", padx=theme.PAD, pady=1)
+            tk.Label(row, text=short, font=theme.font(11), bg=card_bg,
+                     fg=c["text_muted"], anchor="w").pack(side="left")
+            value = tk.Label(row, text=NO_VALUE, font=theme.font(12, "bold"), bg=card_bg,
+                             fg=c["text"], anchor="e")
+            value.pack(side="right")
+            self.stat_preview_values[name] = value
+        tk.Frame(self.stats_preview, bg=card_bg, height=theme.PAD_SMALL).pack()
+        self._make_clickable(self.stats_preview, self.expand_stats)
+
+    def _preview_card(self, title, arrow):
+        """An empty card on the map with a title and an expand arrow."""
+        c = theme.COLORS
+        card = tk.Frame(self.map_canvas, bg=c["panel_alt"],
+                        highlightthickness=1, highlightbackground=c["border"])
+        header = tk.Frame(card, bg=c["panel_alt"])
+        header.pack(fill="x", padx=theme.PAD, pady=(theme.PAD_SMALL + 2, 4))
+        tk.Label(header, text=title, font=theme.font(12, "bold"), bg=c["panel_alt"],
+                 fg=c["accent"], anchor="w").pack(side="left")
+        tk.Label(header, text=arrow, font=theme.font(13, "bold"), bg=c["panel_alt"],
+                 fg=c["accent"]).pack(side="right")
+        return card
+
+    def _make_clickable(self, widget, command):
+        """Clicking the card, or anything on it, runs command."""
+        widget.configure(cursor="hand2")
+        widget.bind("<Button-1>", lambda _e: command())
+        for child in widget.winfo_children():
+            self._make_clickable(child, command)
+
+    # Collapse / expand ------------------------------------------------------
+    def collapse_todo(self):
+        self.todo_collapsed = True
+        self._apply_layout()
+
+    def expand_todo(self):
+        self.todo_collapsed = False
+        self._apply_layout()
+
+    def collapse_stats(self):
+        self.stats_collapsed = True
+        self._apply_layout()
+
+    def expand_stats(self):
+        self.stats_collapsed = False
+        self._apply_layout()
+
+    def _apply_layout(self):
+        """Show or hide each side panel and give the map the leftover width.
+
+        Open panels are 1 share each and the map is 2 shares, plus 1 share for
+        each collapsed panel (so both collapsed = full-width map).
+        """
+        body = self.body
+        if self.todo_collapsed:
+            self.todo_panel.grid_forget()
+            body.columnconfigure(0, weight=0, uniform="")
+            self.todo_preview.place(x=PREVIEW_MARGIN, y=PREVIEW_MARGIN, anchor="nw", width=PREVIEW_WIDTH)
+        else:
+            self.todo_panel.grid(row=0, column=0, sticky="nsew")
+            body.columnconfigure(0, weight=1, uniform="cols")
+            self.todo_preview.place_forget()
+
+        if self.stats_collapsed:
+            self.stats_panel.grid_forget()
+            body.columnconfigure(2, weight=0, uniform="")
+            self.stats_preview.place(relx=1.0, x=-PREVIEW_MARGIN, y=PREVIEW_MARGIN, anchor="ne", width=PREVIEW_WIDTH)
+        else:
+            self.stats_panel.grid(row=0, column=2, sticky="nsew")
+            body.columnconfigure(2, weight=1, uniform="cols")
+            self.stats_preview.place_forget()
+
+        map_weight = 2 + int(self.todo_collapsed) + int(self.stats_collapsed)
+        body.columnconfigure(1, weight=map_weight, uniform="cols")
+
+    # Values from later phases ------------------------------------------------
+    def set_stat(self, name, text):
+        """Show a stat value (text already includes its unit) in the panel and preview."""
+        self.stat_values[name].configure(text=text)
+        if name in self.stat_preview_values:
+            self.stat_preview_values[name].configure(text=text)
+
+    def set_todo_summary(self, main_task, task_count):
+        """Update the to-do preview card with the most important task."""
+        self.todo_preview_task.configure(text=main_task or "No tasks yet")
+        noun = "task" if task_count == 1 else "tasks"
+        self.todo_preview_count.configure(text=f"{task_count} {noun} waiting")
+
+    # Map placeholder ---------------------------------------------------------
+    def _draw_map_placeholder(self, event):
+        """Faint grid and a note until the real map arrives in Phase 3."""
+        c = theme.COLORS
+        canvas = self.map_canvas
+        canvas.delete("placeholder")
+        w, h = event.width, event.height
+        for x in range(0, w, MAP_GRID_SPACING):
+            canvas.create_line(x, 0, x, h, fill=c["block"], tags="placeholder")
+        for y in range(0, h, MAP_GRID_SPACING):
+            canvas.create_line(0, y, w, y, fill=c["block"], tags="placeholder")
+        canvas.create_text(w / 2, h / 2, text="City map", font=theme.font(16, "bold"),
+                           fill=c["text_muted"], tags="placeholder")

@@ -93,25 +93,29 @@ This app is an educational game. The audience will be English-speaking adults wh
 ## SCREENS:
 - Title Screen: City Planner
     This screen will have buttons underneath the title: New City, Continue (opens the most recent save), and Load (choose a save slot).
+    The background is a dark blue wireframe city skyline image (assets/title_background.png), with the title and buttons in the dark sky above the buildings.
 - In-game screen:
     - A top bar with the menu button (top-left), the in-game date (month and year), and a "Paused" label when paused
     - A map of the city that takes up half of the page, but centered in the middle of the screen, with the 2D/3D toggle, zoom buttons, and compass
     - On the left quarter of the screen there'll be the to-do list for the city and action buttons
     - On the right quarter of the screen there'll be the city statistics, such as budget remaining ($), happiness of the population (%), city population (people), current population increase rate (+/- % per month), monthly income and expenses ($ per month), city tier, etc.
+    - Collapsible side panels: the to-do list and the city statistics each have an arrow button that collapses the panel, so the map gets its width. With both collapsed, the map fills the whole screen width.
+    - A collapsed panel becomes a small preview card floating in the map's top corner: the to-do card shows the main task and how many tasks are waiting; the statistics card shows budget ($), happiness (%), and population (people). Clicking a preview card opens the panel again.
 - Pause Menu: a panel over the dimmed in-game screen with Resume, Save Game, Load Game, Settings, and Quit to Title.
 - Save/Load Screen: shows the 3 manual slots and the autosave slot with their details.
 
 ## PLATFORM AND STRUCTURE:
-Desktop App made with Python and Tkinter, started with python app.py
+Desktop App made with Python (3.10 or newer) and Tkinter, started with `python app.py` (Windows) or `python3 app.py` (Mac)
 - Both map views (2D and isometric 3D) are drawn on a Tkinter Canvas. No 3D engine is used.
 - Saves use Python's built-in json module.
+- Images are PNG files in the assets/ folder, so Tkinter can show them without extra libraries.
 
 ## OTHER FEATURES:
 - Hover tooltips explain civil terms in plain English (for example, "storm sewer: pipes that carry rainwater away from streets"), since users have no civil engineering background.
 
 ## VALIDATION CASES:
 Rerun these after every change.
-1. Launch: python app.py opens the title screen with "City Planner" and the New City, Continue, and Load buttons.
+1. Launch: `python app.py` (Windows) or `python3 app.py` (Mac) opens the title screen with "City Planner" and the New City, Continue, and Load buttons.
 2. New city: population starts between 100 and 1,000 people, happiness starts at 100%, and budget starts at $1,000,000.
 3. Time: with the game unpaused for 60 seconds, the in-game date moves forward 1 month and the stats update.
 4. Pause: opening the pause menu (button or Esc) stops the clock. After 2 minutes paused, the date, population, happiness, and budget are unchanged. Resume starts the clock again.
@@ -127,6 +131,7 @@ Rerun these after every change.
 14. Growth (neglect): a zone in a large city whose infrastructure is in disrepair does not reach the top level, and moves down a level after 6 months of neglect.
 15. Map views: the 2D/3D toggle (button or V key) switches views and keeps the same zoom and center. Roads and zones can be edited in 2D; clicking in 3D only shows information.
 16. Units: every number shown on screen has a unit label.
+17. Collapsible panels: collapsing the to-do list or the statistics panel widens the map and shows its preview card (main task, or budget, happiness, and population). Clicking the card opens the panel again. With both collapsed, the map fills the screen width.
 
 ## TEAM WORKFLOW:
 - Nathan created the folders and the repository, worked on the purpose/out of scope/user portions of spec.md.

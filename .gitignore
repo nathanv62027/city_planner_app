@@ -1,0 +1,9 @@
+# Player save files stay on each computer
+saves/
+
+# Python
+__pycache__/
+*.pyc
+
+# macOS
+.DS_Store

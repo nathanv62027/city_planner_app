@@ -82,3 +82,27 @@
 
 **Summary of response:** Pulled from `origin/main`; already up to date, with no new changes from teammates. Committed and pushed this log entry.
 **Files changed:** `prompt-logs/Xan-Cannon.md`
+
+## 2026-12-04 17:33 (local time)
+**Prompt:**
+> Make a plan to build this app in phases. Every phase should include steps for me to check the changes to ensure they run smoothly.
+
+**Summary of response:** Asked about testing (chose built-in unittest) and the run command (the user wants both `python` and `python3` to work for Mac and Windows teammates). Wrote an 8-phase build plan with check steps, unit tests, and validation cases for each phase.
+**Files changed:** none (plan saved to the repo in the next entry)
+
+## 2026-12-04 17:39 (local time)
+**Prompt:**
+> Yes, use auto mode. Between every phase ask me to review, and then I will prompt you to commit and start the next phase if everything looks good.
+
+**Summary of response:** Saved the plan as PLAN.md and built Phase 1: app.py, dark theme, flat buttons, title screen (New City; Continue/Load greyed out until a save exists), 3-column game screen layout, save-detection helper, .gitignore, and 7 unittest tests (all pass). Updated spec.md so it lists both run commands and Python 3.10+. Stopped for the user's review without committing.
+**Files changed:** `PLAN.md`, `app.py`, `.gitignore`, `game/__init__.py`, `game/saves.py`, `ui/__init__.py`, `ui/theme.py`, `ui/widgets.py`, `ui/title_screen.py`, `ui/game_screen.py`, `tests/__init__.py`, `tests/test_smoke.py`, `spec.md`, `prompt-logs/Xan-Cannon.md`
+
+## 2026-12-04 17:57 (local time)
+**Prompt:**
+> 1. Add this photo to be the background of the title screen.
+> 2. Make the city to-do list and the city statistics collapsable so that I can see the map in full screen. Make simple previews when collapsed that show the main task or statistic.
+>
+> [1 image attached: dark blue wireframe city skyline]
+
+**Summary of response:** Converted the photo to a PNG (assets/title_background.png, so Tkinter needs no extra library) and drew it behind the title screen, with the title and buttons in the dark sky. Made the to-do and statistics panels collapsible: arrow buttons hide each panel, the map widens (full width with both collapsed), and preview cards on the map show the main task or budget/happiness/population; clicking a card reopens the panel. Added 8 tests (15 total, all pass), checked the real window with screenshots, and added the features to spec.md (new validation case 17) and PLAN.md. Not committed yet, waiting for review.
+**Files changed:** `assets/title_background.png`, `ui/title_screen.py`, `ui/game_screen.py`, `tests/test_game_screen.py`, `spec.md`, `PLAN.md`, `prompt-logs/Xan-Cannon.md`
