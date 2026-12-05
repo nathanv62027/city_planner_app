@@ -159,3 +159,10 @@
 
 **Summary of response:** Committed and pushed Phase 3 (2D map and editing, with the follow-up changes: 640 x 640 map, trackpad zoom, click-and-drag pan, click-to-select editing, zone initials, selection info card, construction cost/time added to the Phase 4 plan). Did not start Phase 4.
 **Files changed:** `prompt-logs/Xan-Cannon.md` (plus the Phase 3 files listed in the entries above, committed now)
+
+## 2026-12-04 19:36 (local time)
+**Prompt:**
+> is the build plan able to be seen by my collaborators?
+
+**Summary of response:** Confirmed PLAN.md is committed and pushed to main on GitHub (added in Phase 1, updated in Phase 3) and that the repository page for it is publicly reachable, so collaborators can read it on GitHub or get it with a pull.
+**Files changed:** `prompt-logs/Xan-Cannon.md`
