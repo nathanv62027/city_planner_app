@@ -158,4 +158,4 @@
 > commit.
 
 **Summary of response:** Committed and pushed Phase 3 (2D map and editing, with the follow-up changes: 640 x 640 map, trackpad zoom, click-and-drag pan, click-to-select editing, zone initials, selection info card, construction cost/time added to the Phase 4 plan). Did not start Phase 4.
-**Files changed:**  (plus the Phase 3 files listed in the entries above, committed now)
+**Files changed:** `prompt-logs/Xan-Cannon.md` (plus the Phase 3 files listed in the entries above, committed now)
