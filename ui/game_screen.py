@@ -8,12 +8,16 @@ panel becomes a small preview card floating on the map: the to-do card shows
 the main task, the statistics card shows budget, happiness, and population.
 Clicking a preview card opens the panel again.
 
-Phase 1 only builds the layout; later phases fill in the stats, map, and
-to-do list through set_stat() and set_todo_summary().
+The game clock (spec.md: Time) runs here: one month passes every 60 seconds
+(2 seconds with --fast). Esc pauses and resumes the clock until the pause
+menu arrives in Phase 5.
 """
 
+import math
+import time
 import tkinter as tk
 
+from game import growth, sim, units
 from ui import theme
 from ui.widgets import FlatButton
 
@@ -21,22 +25,23 @@ TOP_BAR_HEIGHT = 52     # pixels
 MAP_GRID_SPACING = 40   # pixels between placeholder grid lines
 PREVIEW_MARGIN = 12     # pixels between a preview card and the map edge
 PREVIEW_WIDTH = 240     # pixels
+CLOCK_TICK_MS = 200     # milliseconds between clock checks
 
-# Stat names with their units (spec.md: label every number). Values arrive in Phase 2.
+# Statistics panel rows: (key, label). Each value is shown with its unit.
 STAT_ROWS = [
-    "Budget remaining ($)",
-    "Happiness (%)",
-    "Population (people)",
-    "Growth rate (% per month)",
-    "Monthly income ($ per month)",
-    "Monthly expenses ($ per month)",
-    "City tier",
+    ("budget", "Budget remaining"),
+    ("happiness", "Happiness"),
+    ("population", "Population"),
+    ("rate", "Population growth rate"),
+    ("income", "Monthly income"),
+    ("expenses", "Monthly expenses"),
+    ("tier", "City tier"),
 ]
-# The main statistics shown on the collapsed preview card: (stat name, short label).
+# The main statistics shown on the collapsed preview card: (key, short label).
 PREVIEW_STATS = [
-    ("Budget remaining ($)", "Budget ($)"),
-    ("Happiness (%)", "Happiness (%)"),
-    ("Population (people)", "Population (people)"),
+    ("budget", "Budget"),
+    ("happiness", "Happiness"),
+    ("population", "Population"),
 ]
 NO_VALUE = "—"  # em dash shown until a value exists
 ARROW_LEFT = "❮"   # collapse toward the left / open to the left
@@ -47,6 +52,7 @@ class GameScreen(tk.Frame):
     def __init__(self, parent, app):
         super().__init__(parent, bg=theme.COLORS["bg"])
         self.app = app
+        self.state = app.state
         self.todo_collapsed = False
         self.stats_collapsed = False
         self._build_top_bar()
@@ -54,6 +60,16 @@ class GameScreen(tk.Frame):
         self._build_previews()
         self.set_todo_summary(None, 0)
         self._apply_layout()
+        self.refresh_stats()
+
+        # Game clock
+        self.seconds_per_month = app.seconds_per_month
+        self.paused = False
+        self._month_deadline = time.monotonic() + self.seconds_per_month
+        self._paused_remaining = None
+        self._clock_job = None
+        self._esc_binding = app.root.bind("<Escape>", lambda _e: self.toggle_pause(), add="+")
+        self._clock_tick()
 
     # Top bar ------------------------------------------------------------
     def _build_top_bar(self):
@@ -69,9 +85,17 @@ class GameScreen(tk.Frame):
                                       primary=False, size=12)
         self.menu_button.pack(side="left", padx=theme.PAD_SMALL, pady=theme.PAD_SMALL)
 
-        self.date_label = tk.Label(bar, text="January, Year 1", font=theme.font(14, "bold"),
+        self.date_label = tk.Label(bar, text=self.state.date_text, font=theme.font(14, "bold"),
                                    bg=c["panel"], fg=c["text"])
         self.date_label.pack(side="left", padx=theme.PAD)
+
+        # "Next month in 42 seconds", or the paused notice.
+        self.countdown_label = tk.Label(bar, text="", font=theme.font(12),
+                                        bg=c["panel"], fg=c["text_muted"])
+        self.countdown_label.pack(side="left")
+        self.paused_label = tk.Label(bar, text="Paused  •  press Esc to resume",
+                                     font=theme.font(12, "bold"), bg=c["accent"], fg="#ffffff",
+                                     padx=theme.PAD_SMALL, pady=2)
 
     # Three columns --------------------------------------------------------
     def _build_body(self):
@@ -95,15 +119,15 @@ class GameScreen(tk.Frame):
         self.stats_panel, self.stats_collapse_button = self._panel(
             "City Statistics", ARROW_RIGHT, self.collapse_stats, button_side="left")
         self.stat_values = {}
-        for name in STAT_ROWS:
+        for key, label in STAT_ROWS:
             row = tk.Frame(self.stats_panel, bg=c["panel_alt"])
             row.pack(fill="x", padx=theme.PAD, pady=3)
-            tk.Label(row, text=name, font=theme.font(11), bg=c["panel_alt"],
+            tk.Label(row, text=label, font=theme.font(11), bg=c["panel_alt"],
                      fg=c["text_muted"], anchor="w").pack(fill="x", padx=theme.PAD_SMALL, pady=(6, 0))
             value = tk.Label(row, text=NO_VALUE, font=theme.font(16, "bold"), bg=c["panel_alt"],
                              fg=c["text"], anchor="w")
             value.pack(fill="x", padx=theme.PAD_SMALL, pady=(0, 6))
-            self.stat_values[name] = value
+            self.stat_values[key] = value
 
     def _panel(self, title, arrow, command, button_side):
         """A side panel with a title and a collapse arrow button."""
@@ -149,7 +173,7 @@ class GameScreen(tk.Frame):
         # Statistics preview: budget, happiness, population.
         self.stats_preview = self._preview_card("City Statistics", ARROW_LEFT)
         self.stat_preview_values = {}
-        for name, short in PREVIEW_STATS:
+        for key, short in PREVIEW_STATS:
             row = tk.Frame(self.stats_preview, bg=card_bg)
             row.pack(fill="x", padx=theme.PAD, pady=1)
             tk.Label(row, text=short, font=theme.font(11), bg=card_bg,
@@ -157,7 +181,7 @@ class GameScreen(tk.Frame):
             value = tk.Label(row, text=NO_VALUE, font=theme.font(12, "bold"), bg=card_bg,
                              fg=c["text"], anchor="e")
             value.pack(side="right")
-            self.stat_preview_values[name] = value
+            self.stat_preview_values[key] = value
         tk.Frame(self.stats_preview, bg=card_bg, height=theme.PAD_SMALL).pack()
         self._make_clickable(self.stats_preview, self.expand_stats)
 
@@ -226,12 +250,86 @@ class GameScreen(tk.Frame):
         map_weight = 2 + int(self.todo_collapsed) + int(self.stats_collapsed)
         body.columnconfigure(1, weight=map_weight, uniform="cols")
 
-    # Values from later phases ------------------------------------------------
-    def set_stat(self, name, text):
+    # Statistics ----------------------------------------------------------------
+    def set_stat(self, key, text, color=None):
         """Show a stat value (text already includes its unit) in the panel and preview."""
-        self.stat_values[name].configure(text=text)
-        if name in self.stat_preview_values:
-            self.stat_preview_values[name].configure(text=text)
+        color = color or theme.COLORS["text"]
+        self.stat_values[key].configure(text=text, fg=color)
+        if key in self.stat_preview_values:
+            self.stat_preview_values[key].configure(text=text, fg=color)
+
+    def refresh_stats(self):
+        """Copy the game state into the statistics panel, preview card, and date."""
+        s, c = self.state, theme.COLORS
+        self.date_label.configure(text=s.date_text)
+        self.set_stat("budget", units.money(s.budget), c["bad"] if s.budget < 0 else None)
+        self.set_stat("happiness", units.percent(s.happiness),
+                      c["bad"] if s.happiness <= 50 else None)
+        self.set_stat("population", units.people(s.population))
+        rate_color = c["good"] if s.population_rate > 0 else c["bad"] if s.population_rate < 0 else None
+        self.set_stat("rate", units.rate_per_month(s.population_rate), rate_color)
+        # Before the first month runs, show what this month will bring.
+        if s.month_index == 0:
+            income = sim.monthly_income(s.population, s.happiness)
+            expenses = sim.monthly_expenses(s.infrastructure, s.staff)
+        else:
+            income, expenses = s.last_income, s.last_expenses
+        self.set_stat("income", units.money_per_month(income))
+        self.set_stat("expenses", units.money_per_month(expenses))
+        self.set_stat("tier", growth.city_tier(s.population))
+
+    # Game clock ---------------------------------------------------------------
+    def _clock_tick(self):
+        """Checks the clock 5 times a second: runs a month when it is due and
+        updates the countdown."""
+        if not self.paused:
+            now = time.monotonic()
+            if now >= self._month_deadline:
+                self.run_month()
+                self._month_deadline = now + self.seconds_per_month
+            remaining = max(0, math.ceil(self._month_deadline - now))
+            self.countdown_label.configure(text=f"Next month in {units.seconds(remaining)}")
+        self._clock_job = self.after(CLOCK_TICK_MS, self._clock_tick)
+
+    def run_month(self):
+        """Advance the simulation by one month and show the new numbers."""
+        sim.advance_month(self.state)
+        self.refresh_stats()
+
+    def toggle_pause(self):
+        if self.paused:
+            self.resume()
+        else:
+            self.pause()
+
+    def pause(self):
+        """Stop the clock. The time left in the current month is kept."""
+        if self.paused:
+            return
+        self.paused = True
+        self._paused_remaining = max(0.0, self._month_deadline - time.monotonic())
+        self.countdown_label.pack_forget()
+        self.paused_label.pack(side="left", padx=theme.PAD_SMALL)
+
+    def resume(self):
+        """Restart the clock with the time that was left in the month."""
+        if not self.paused:
+            return
+        self.paused = False
+        self._month_deadline = time.monotonic() + self._paused_remaining
+        self._paused_remaining = None
+        self.paused_label.pack_forget()
+        self.countdown_label.pack(side="left")
+
+    def destroy(self):
+        """Stop the clock and the Esc key when leaving this screen."""
+        if self._clock_job is not None:
+            self.after_cancel(self._clock_job)
+            self._clock_job = None
+        self.app.root.unbind("<Escape>", self._esc_binding)
+        super().destroy()
+
+    # To-do preview -------------------------------------------------------------
 
     def set_todo_summary(self, main_task, task_count):
         """Update the to-do preview card with the most important task."""

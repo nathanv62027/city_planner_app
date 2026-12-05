@@ -33,6 +33,7 @@ Players should be able to explain how infrastructure choices affect city growth,
     - New Budget = Budget + Monthly Income − Monthly Expenses − cost of projects started that month.
     - The user cannot start a project that costs more than the budget remaining. If the budget drops below $0, no new projects can start and happiness drops 5 percentage points each month until the budget is back above $0.
     - These dollar values are starting values to be tuned during playtesting.
+- Order of each month: (1) budget changes by income minus expenses, using the population and happiness at the start of the month; (2) population changes by the population rate; (3) the negative-budget happiness penalty is applied or cleared; (4) happiness and next month's population rate are recalculated.
 - Development Level (for map visuals): see CITY GROWTH VISUALS.
 
 ## OUTPUTS:
@@ -95,7 +96,7 @@ This app is an educational game. The audience will be English-speaking adults wh
     This screen will have buttons underneath the title: New City, Continue (opens the most recent save), and Load (choose a save slot).
     The background is a dark blue wireframe city skyline image (assets/title_background.png), with the title and buttons in the dark sky above the buildings.
 - In-game screen:
-    - A top bar with the menu button (top-left), the in-game date (month and year), and a "Paused" label when paused
+    - A top bar with the menu button (top-left), the in-game date (month and year), a countdown to the next month ("Next month in 42 seconds"), and a "Paused" label in place of the countdown when paused
     - A map of the city that takes up half of the page, but centered in the middle of the screen, with the 2D/3D toggle, zoom buttons, and compass
     - On the left quarter of the screen there'll be the to-do list for the city and action buttons
     - On the right quarter of the screen there'll be the city statistics, such as budget remaining ($), happiness of the population (%), city population (people), current population increase rate (+/- % per month), monthly income and expenses ($ per month), city tier, etc.
@@ -112,6 +113,8 @@ Desktop App made with Python (3.10 or newer) and Tkinter, started with `python a
 
 ## OTHER FEATURES:
 - Hover tooltips explain civil terms in plain English (for example, "storm sewer: pipes that carry rainwater away from streets"), since users have no civil engineering background.
+
+- Testing options (for the team, not normal play): `--fast` makes 1 month pass every 2 seconds instead of 60 seconds; `--population N` starts the new city with N people; `--budget N` starts it with N US dollars. Example: `python3 app.py --fast --population 300000`.
 
 ## VALIDATION CASES:
 Rerun these after every change.

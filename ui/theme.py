@@ -20,6 +20,8 @@ DARK = {
     "disabled_bg": "#2a303c",
     "disabled_text": "#5f6878",
     "border": "#2e3646",
+    "good": "#5fbf7a",        # rising numbers (growth)
+    "bad": "#f06a6a",         # falling numbers, negative budget
     # Zone colors (muted)
     "residential": "#5fa36a",
     "commercial": "#4c8df6",

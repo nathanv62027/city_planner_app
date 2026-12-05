@@ -76,11 +76,11 @@ class GameScreenTests(unittest.TestCase):
 
     def test_stat_updates_panel_and_preview(self):
         s = self.screen
-        s.set_stat("Budget remaining ($)", "$1,000,000")
-        self.assertEqual(s.stat_values["Budget remaining ($)"]["text"], "$1,000,000")
-        self.assertEqual(s.stat_preview_values["Budget remaining ($)"]["text"], "$1,000,000")
-        s.set_stat("City tier", "Village")  # not on the preview card
-        self.assertEqual(s.stat_values["City tier"]["text"], "Village")
+        s.set_stat("budget", "$5")
+        self.assertEqual(s.stat_values["budget"]["text"], "$5")
+        self.assertEqual(s.stat_preview_values["budget"]["text"], "$5")
+        s.set_stat("tier", "Town")  # not on the preview card
+        self.assertEqual(s.stat_values["tier"]["text"], "Town")
 
     def test_todo_preview_shows_main_task(self):
         s = self.screen
@@ -110,6 +110,94 @@ class TitleBackgroundTests(unittest.TestCase):
             app = App(self.root, saves_dir=Path(tmp))
             self.assertIsNotNone(app.screen._base_image)
             self.assertGreater(app.screen._base_image.width(), 1000)
+
+
+
+class ClockAndStatsTests(unittest.TestCase):
+    """Phase 2: live stats, the monthly clock, and Esc pause (validation cases 2-4)."""
+
+    def setUp(self):
+        try:
+            self.root = tk.Tk()
+        except tk.TclError:
+            self.skipTest("no display available")
+        self.root.withdraw()
+        from app import App, parse_args
+        self._tmp = tempfile.TemporaryDirectory()
+        self.app = App(self.root, saves_dir=Path(self._tmp.name),
+                       options=parse_args(["--population", "1000"]))
+        self.app.show_game()
+        self.screen = self.app.screen
+
+    def tearDown(self):
+        self.root.destroy()
+        self._tmp.cleanup()
+
+    def test_new_city_stats_have_units(self):
+        s = self.screen
+        self.assertEqual(s.stat_values["budget"]["text"], "$1,000,000")
+        self.assertEqual(s.stat_values["happiness"]["text"], "100%")
+        self.assertEqual(s.stat_values["population"]["text"], "1,000 people")
+        self.assertEqual(s.stat_values["rate"]["text"], "+5.0% per month")
+        self.assertEqual(s.stat_values["income"]["text"], "$30,000 per month")
+        self.assertEqual(s.stat_values["expenses"]["text"], "$0 per month")
+        self.assertEqual(s.stat_values["tier"]["text"], "Village")
+        self.assertEqual(s.stat_preview_values["population"]["text"], "1,000 people")
+        self.assertEqual(s.date_label["text"], "January, Year 1")
+
+    def test_month_updates_screen(self):
+        s = self.screen
+        s.run_month()
+        self.assertEqual(s.date_label["text"], "February, Year 1")
+        self.assertEqual(s.stat_values["budget"]["text"], "$1,030,000")
+        self.assertEqual(s.stat_values["population"]["text"], "1,050 people")
+
+    def test_normal_speed_is_60_seconds(self):
+        self.assertEqual(self.screen.seconds_per_month, 60)
+
+    def test_clock_runs_month_when_due(self):
+        s = self.screen
+        s._month_deadline = 0  # pretend the month is over
+        s._clock_tick()
+        self.assertEqual(s.state.month_index, 1)
+
+    def test_paused_clock_does_not_run_month(self):  # validation case 4
+        s = self.screen
+        s.toggle_pause()
+        self.assertTrue(s.paused)
+        self.assertTrue(s.paused_label.winfo_manager())
+        s._month_deadline = 0
+        s._clock_tick()
+        self.assertEqual(s.state.month_index, 0)
+        self.assertEqual(s.stat_values["budget"]["text"], "$1,000,000")
+
+    def test_resume_keeps_time_left(self):
+        s = self.screen
+        s.pause()
+        s._paused_remaining = 12.0  # 12 seconds were left when paused
+        s.resume()
+        import time
+        left = s._month_deadline - time.monotonic()
+        self.assertAlmostEqual(left, 12.0, delta=0.5)
+        self.assertFalse(s.paused_label.winfo_manager())
+
+    def test_leaving_screen_stops_clock(self):
+        s = self.screen
+        s.menu_button._on_click(None)  # back to the title screen
+        self.assertIsNone(s._clock_job)
+
+
+class FastOptionTests(unittest.TestCase):
+    def test_fast_is_2_seconds(self):
+        from app import parse_args, FAST_SECONDS_PER_MONTH
+        self.assertTrue(parse_args(["--fast"]).fast)
+        self.assertEqual(FAST_SECONDS_PER_MONTH, 2)
+
+    def test_negative_population_rejected(self):
+        from app import parse_args
+        import contextlib, io
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+            parse_args(["--population", "-5"])
 
 
 if __name__ == "__main__":

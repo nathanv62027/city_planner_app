@@ -106,3 +106,10 @@
 
 **Summary of response:** Converted the photo to a PNG (assets/title_background.png, so Tkinter needs no extra library) and drew it behind the title screen, with the title and buttons in the dark sky. Made the to-do and statistics panels collapsible: arrow buttons hide each panel, the map widens (full width with both collapsed), and preview cards on the map show the main task or budget/happiness/population; clicking a card reopens the panel. Added 8 tests (15 total, all pass), checked the real window with screenshots, and added the features to spec.md (new validation case 17) and PLAN.md. Not committed yet, waiting for review.
 **Files changed:** `assets/title_background.png`, `ui/title_screen.py`, `ui/game_screen.py`, `tests/test_game_screen.py`, `spec.md`, `PLAN.md`, `prompt-logs/Xan-Cannon.md`
+
+## 2026-12-04 18:05 (local time)
+**Prompt:**
+> commit and start phase 2
+
+**Summary of response:** Committed and pushed Phase 1 (4fb9b1a). Built Phase 2: game state, monthly simulation (happiness, population rate, budget, negative-budget penalty), unit-label formatting, city tier, a 60-second month clock with a countdown, Esc to pause/resume, live stats with units, and testing options (--fast, --population, --budget). 43 unittest tests pass; in the real window one month passed at 60 seconds (validation case 3) and pausing froze the stats (case 4). Updated spec.md with the countdown, month order, and testing options. Phase 2 not committed yet, waiting for review.
+**Files changed:** `app.py`, `game/state.py`, `game/sim.py`, `game/units.py`, `game/growth.py`, `ui/game_screen.py`, `ui/theme.py`, `tests/test_sim.py`, `tests/test_game_screen.py`, `tests/test_smoke.py`, `spec.md`, `prompt-logs/Xan-Cannon.md`
