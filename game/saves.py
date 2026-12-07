@@ -5,10 +5,9 @@ import math
 from dataclasses import asdict, fields, is_dataclass
 from datetime import datetime
 from pathlib import Path
-from types import SimpleNamespace
-
+from game.catalog import LIFETIME_MONTHS
 from game.citymap import CityMap, Road, Zone
-from game.state import GameState, format_date
+from game.state import ConstructionProject, GameState, Infrastructure, format_date
 
 SAVES_DIR = Path(__file__).resolve().parent.parent / "saves"
 SAVE_SLOTS = {
@@ -92,9 +91,52 @@ def load_game(slot, saves_dir=SAVES_DIR):
     state_data = {key: value for key, value in data.items() if key in state_fields}
     state_data["city_map"] = city_map
     state_data["infrastructure"] = [
-        SimpleNamespace(**item) for item in data.get("infrastructure", [])
+        _load_infrastructure(item, index)
+        for index, item in enumerate(data.get("infrastructure", []), start=1)
     ]
+    project_data = data.get("projects", [])
+    if not isinstance(project_data, list) or not all(isinstance(item, dict) for item in project_data):
+        raise ValueError("The save file contains invalid construction projects.")
+    project_fields = {item.name for item in fields(ConstructionProject)}
+    state_data["projects"] = [
+        ConstructionProject(**{key: value for key, value in item.items() if key in project_fields})
+        for item in project_data
+    ]
+    state_data["next_asset_id"] = max(
+        state_data.get("next_asset_id", 1),
+        max((asset.id for asset in state_data["infrastructure"]), default=0) + 1,
+    )
     return GameState(**state_data)
+
+
+def _load_infrastructure(item, index):
+    if not isinstance(item, dict):
+        raise ValueError("The save file contains invalid infrastructure.")
+    kind = item.get("kind", "asphalt_road")
+    lifetime = item.get("lifetime_months", LIFETIME_MONTHS.get(kind, 15 * 12))
+    age = item.get("age_months", lifetime if item.get("in_disrepair") else 0)
+    values = {
+        "id": item.get("id", index),
+        "kind": kind,
+        "build_cost": item.get("build_cost", 0),
+        "lifetime_months": lifetime,
+        "target_type": item.get("target_type", "road"),
+        "target_id": item.get("target_id", 0),
+        "x": item.get("x", 0),
+        "y": item.get("y", 0),
+        "age_months": age,
+    }
+    for key in ("id", "lifetime_months", "target_id", "x", "y", "age_months"):
+        value = values[key]
+        if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+            raise ValueError(f"The save file contains invalid infrastructure {key.replace('_', ' ')}.")
+    if (not isinstance(values["build_cost"], (int, float))
+            or isinstance(values["build_cost"], bool)
+            or not math.isfinite(values["build_cost"])):
+        raise ValueError("The save file contains invalid infrastructure build cost.")
+    if not isinstance(values["target_type"], str) or not isinstance(kind, str):
+        raise ValueError("The save file contains invalid infrastructure.")
+    return Infrastructure(**values)
 
 
 def list_saves(saves_dir=SAVES_DIR):

@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
+from game import catalog, construction
 from game.saves import latest_save_slot, list_saves, load_game, save_game
 from game.state import new_game
 
@@ -30,8 +31,8 @@ class SaveGameTests(unittest.TestCase):
             self.assertEqual(loaded.budget, state.budget)
             self.assertEqual(loaded.staff, state.staff)
             self.assertEqual(loaded.city_map, state.city_map)
-            self.assertEqual(loaded.infrastructure[0].build_cost, 25_000)
-            self.assertTrue(loaded.infrastructure[0].in_disrepair)
+            self.assertEqual(loaded.infrastructure[-1].build_cost, 25_000)
+            self.assertTrue(loaded.infrastructure[-1].in_disrepair)
             self.assertEqual(latest_save_slot(tmp), "slot1")
 
     def test_damaged_json_save_is_reported_as_unreadable(self):
@@ -57,6 +58,21 @@ class SaveGameTests(unittest.TestCase):
     def test_unknown_slot_is_rejected(self):
         with self.assertRaises(ValueError):
             load_game("other", tempfile.gettempdir())
+
+    def test_round_trip_preserves_active_construction(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state = new_game(population=1_000)
+            zone = state.city_map.add_zone("residential", (10, 10, 4, 6))
+            option = catalog.zone_option("residential", zone.acres)
+            construction.start_project(
+                state, option, "zone", zone.id, zone.x, zone.y)
+
+            save_game(state, "slot1", tmp)
+            loaded = load_game("slot1", tmp)
+
+            self.assertEqual(loaded.projects, state.projects)
+            self.assertTrue(loaded.city_map.zones[-1].under_construction)
+            self.assertEqual(loaded.budget, state.budget)
 
 
 if __name__ == "__main__":

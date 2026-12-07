@@ -27,12 +27,21 @@ Players should be able to explain how infrastructure choices affect city growth,
     - Water main: about 50 years (cast iron) to 75 years (PVC).
     - Storm/sanitary sewer pipe: about 50 years.
     - Streetlights: about 20 years.
-- Budget: Is a dollar amount (US $), starts at $1,000,000, and updates every month:
-    - Monthly Income = Population × $30 per resident per month × (0.5 + 0.5 × Happiness). Example: 1,000 people at 100% happiness = $30,000 per month; at 50% happiness = $22,500 per month.
+- Budget: Is a dollar amount (US $), starts at $25,000,000, and updates every month:
+    - Monthly Income = Population × $150 per resident per month × (0.5 + 0.5 × Happiness). Example: 1,000 people at 100% happiness = $150,000 per month; at 50% happiness = $112,500 per month.
     - Monthly Expenses = upkeep for all infrastructure (about 0.5% of each item's build cost per month, doubled for items in disrepair) + staff salaries ($7,000 per staff member per month, about $84,000 per year).
     - New Budget = Budget + Monthly Income − Monthly Expenses − cost of projects started that month.
     - The user cannot start a project that costs more than the budget remaining. If the budget drops below $0, no new projects can start and happiness drops 5 percentage points each month until the budget is back above $0.
     - These dollar values are starting values to be tuned during playtesting.
+- Construction costs and times are estimates, paid when a project starts. The project is shown as under construction until its duration passes; unfinished projects do not count for road access or utility service. Building a new road or zone, or adding road length or zone area, is construction. Moving or shrinking a finished item is free. Bulldozing is free and instant.
+    - Asphalt road: about $3,000,000 per mile; about 2 months plus 6 months per mile; 15-year lifetime.
+    - Concrete road: about $5,000,000 per mile; about 3 months plus 8 months per mile; 30-year lifetime. Requires 2 public works staff members.
+    - Residential zone: about $40,000 per acre; 4 months plus 1 month per 7 acres.
+    - Commercial zone: about $60,000 per acre; 6 months plus 1 month per 5 acres.
+    - Industrial zone: about $50,000 per acre; 6 months plus 1 month per 6 acres.
+    - Park: about $25,000 per acre; 3 months plus 1 month per 10 acres.
+    - A 60-acre residential zone costs about $2,400,000 and takes about 13 months.
+- Infrastructure upkeep is 0.5% of its build cost per month, doubled while in disrepair. Road work uses asphalt or concrete; water mains use cast iron (50 years) or PVC (75 years), with PVC requiring 1 public works staff member; sewer pipes last 50 years; streetlights last 20 years. Hiring staff costs $7,000 per staff member per month. A damaged asset creates a repair task with priced, timed Build options.
 - Order of each month: (1) budget changes by income minus expenses, using the population and happiness at the start of the month; (2) population changes by the population rate; (3) the negative-budget happiness penalty is applied or cleared; (4) happiness and next month's population rate are recalculated.
 - Development Level (for map visuals): see CITY GROWTH VISUALS.
 
@@ -69,6 +78,8 @@ The map can be shown in 2D or 3D. Both views show the same city and keep the sam
     - Roads are straight (horizontal or vertical) and at least 2 cells (660 feet) long. Roads can cross other roads but cannot go through zones or run along another road. New roads get street names (1st St, 2nd St for east-west; 1st Ave, 2nd Ave for north-south).
     - Bulldoze, or the Delete key on a selected item, removes a zone or road.
     - While drawing, an outline shows where the zone or road will go (blue if it fits, red if it doesn't) with its size in acres or length in miles.
+    - Completing a drawing opens a project proposal with available construction choices, cost, duration, and Build/Cancel. The project cannot be started if its cost exceeds the remaining budget.
+    - Finished assets age monthly. Assets past their lifetime are marked in disrepair and get a repair task with a matching map pin. Selecting a task or pin highlights and centers its asset.
     - The top of the map shows total road length (miles) and zoned land (acres).
 - 3D view (isometric 2.5D): the map is tilted and buildings are drawn as extruded blocks with shaded sides, like a modern dark-mode map app. This view shows city growth. Clicking a zone or building shows its information but does not edit it.
 - Both views: a compass/north arrow in the top-right corner. Roads are plain (no center lines, no labels) and are drawn underneath zones so zone outlines are never covered.
@@ -114,6 +125,7 @@ This app is an educational game. The audience will be English-speaking adults wh
     - A map of the city that takes up half of the page, but centered in the middle of the screen, with the 2D/3D toggle, zoom buttons, and compass
     - On the left quarter of the screen there'll be the to-do list for the city and action buttons
     - On the right quarter of the screen there'll be the city statistics, such as budget remaining ($), happiness of the population (%), city population (people), current population increase rate (+/- % per month), monthly income and expenses ($ per month), city tier, etc.
+    - Public works staff can be hired or fired from the to-do panel. Concrete roads and PVC water mains require a minimum staff count, shown with their project options.
     - Collapsible side panels: the to-do list and the city statistics each have an arrow button that collapses the panel, so the map gets its width. With both collapsed, the map fills the whole screen width.
     - A collapsed panel becomes a small preview card floating in the map's top corner: the to-do card shows the main task and how many tasks are waiting; the statistics card shows budget ($), happiness (%), and population (people). Clicking a preview card opens the panel again.
 - Pause Menu: a panel over the dimmed in-game screen with Resume, Save Game, Load Game, Settings, and Quit to Title.
@@ -133,14 +145,14 @@ Desktop App made with Python (3.10 or newer) and Tkinter, started with `python a
 ## VALIDATION CASES:
 Rerun these after every change.
 1. Launch: `python app.py` (Windows) or `python3 app.py` (Mac) opens the title screen with "City Planner" and the New City, Continue, and Load buttons.
-2. New city: population starts between 100 and 1,000 people, happiness starts at 100%, and budget starts at $1,000,000.
+2. New city: population starts between 100 and 1,000 people, happiness starts at 100%, and budget starts at $25,000,000.
 3. Time: with the game unpaused for 60 seconds, the in-game date moves forward 1 month and the stats update.
 4. Pause: opening the pause menu (button or Esc) stops the clock. After 2 minutes paused, the date, population, happiness, and budget are unchanged. Resume starts the clock again.
 5. Save/Load: save to slot 1, make a change (for example, build a road), then load slot 1. The game state matches the save exactly.
 6. Autosave: after 12 unpaused in-game months, the autosave slot updates.
 7. Bad save: loading a damaged save file shows an error message and the app keeps running.
 8. Population rate: at 100% happiness the rate is +5% per month; at 50% it is 0% per month; at 0% it is −5% per month.
-9. Budget: with 1,000 people, 100% happiness, no infrastructure, and no staff, the budget goes up $30,000 after one month.
+9. Budget: with 1,000 people, 100% happiness, no infrastructure, and no staff, the budget goes up $150,000 after one month.
 10. Spending limit: a project that costs more than the budget remaining cannot be started.
 11. Disrepair: an item older than its lifetime shows as in disrepair, lowers happiness, and doubles its upkeep.
 12. Growth (small city): with a population under 2,500 people, commercial zones show only 1-2 small shops.
@@ -149,6 +161,8 @@ Rerun these after every change.
 15. Map views: the 2D/3D toggle (button or V key) switches views and keeps the same zoom and center. Roads and zones can be edited in 2D; clicking in 3D only shows information.
 16. Units: every number shown on screen has a unit label.
 17. Collapsible panels: collapsing the to-do list or the statistics panel widens the map and shows its preview card (main task, or budget, happiness, and population). Clicking the card opens the panel again. With both collapsed, the map fills the screen width.
+18. Construction: a 60-acre residential zone costs about $2,400,000 and takes about 13 months; Cancel charges nothing, Build pays up front, and the zone completes after 13 months. An over-budget project cannot start.
+19. Infrastructure: a 15-year asphalt road enters disrepair after 180 months, doubles upkeep, lowers happiness, and creates a repair task with a matching map pin. Hiring 2 staff members unlocks concrete road work; staff salaries add $7,000 per staff member per month.
 
 ## TEAM WORKFLOW:
 - Nathan created the folders and the repository, worked on the purpose/out of scope/user portions of spec.md.

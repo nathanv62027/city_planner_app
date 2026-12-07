@@ -1,7 +1,7 @@
 # Build Plan: City Planner (phased)
 
 ## Context
-spec.md is finished: Python + Tkinter desktop sim with a pause/save menu, growth visuals, 2D/3D isometric map, budget/happiness/population formulas, and 16 validation cases. No app code exists yet; the repo has only spec.md, AGENTS.md, and prompt-logs/. This plan builds the app in 8 phases. Each phase ends with steps the team can run to check it works before it is pushed.
+spec.md defines a Python + Tkinter desktop sim with a pause/save menu, growth visuals, 2D/3D isometric map, budget/happiness/population formulas, and 19 validation cases. This plan builds the app in 8 phases. Each phase ends with steps the team can run to check it works before it is pushed.
 
 Decisions made with the user:
 - Automated tests use Python's built-in `unittest` (nothing to install).
@@ -57,12 +57,12 @@ Check:
 Validation cases: 1, 17.
 
 ## Phase 2: Simulation core and stats
-Build: `state.py`, `sim.py`, `units.py`. New city: random 100–1,000 people, 100% happiness, $1,000,000. A Tk `after()` clock ticks once a month (every 60 seconds; every 2 seconds with `--fast`). The stats panel shows budget ($), happiness (%), population (people), rate (% per month), income and expenses ($ per month), city tier, and the date (month and year). A simple pause toggle on the Esc key (the full menu comes in Phase 5).
-Tests: `test_sim.py` covers the happiness formula and its 0–100% limits, rate at 100/50/0% happiness (+5 / 0 / −5% per month), population rounding, income example ($30,000 per month at 1,000 people and 100% happiness), and negative budget dropping happiness 5 points per month.
+Build: `state.py`, `sim.py`, `units.py`. New city: random 100–1,000 people, 100% happiness, $25,000,000. A Tk `after()` clock ticks once a month (every 60 seconds; every 2 seconds with `--fast`). The stats panel shows budget ($), happiness, population (people), rate (% per month), income and expenses ($ per month), city tier, and the date (month and year). A simple pause toggle on the Esc key (the full menu comes in Phase 5).
+Tests: `test_sim.py` covers the happiness formula and its 0–100% limits, rate at 100/50/0% happiness (+5 / 0 / −5% per month), population rounding, income example ($150,000 per month at 1,000 people and 100% happiness), and negative budget dropping happiness 5 percentage points per month.
 Check:
-- [ ] Start 5 new cities: population is always 100–1,000 people; happiness 100%; budget $1,000,000.
+- [ ] Start 5 new cities: population is always 100–1,000 people; happiness 100%; budget $25,000,000.
 - [ ] Wait 60 seconds (real time): the date moves forward 1 month and the stats change.
-- [ ] `py3 app.py --fast --population 1000`: the budget goes up by $30,000 in the first month.
+- [ ] `py3 app.py --fast --population 1000`: monthly income is $150,000 before upkeep in the first month.
 - [ ] Press Esc: the date stops changing. Press Esc again: it resumes.
 Validation cases: 1–3, 8, 9.
 

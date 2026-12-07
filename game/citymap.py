@@ -61,6 +61,11 @@ class Zone:
     y: int
     w: int
     h: int
+    water_served: bool = True
+    sewer_served: bool = True
+    power_served: bool = True
+    under_construction: bool = False
+    months_remaining: int = 0
 
     @property
     def rect(self):
@@ -86,6 +91,8 @@ class Road:
     y1: int
     x2: int
     y2: int
+    under_construction: bool = False
+    months_remaining: int = 0
 
     @property
     def horizontal(self):

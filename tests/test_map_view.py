@@ -30,6 +30,7 @@ class MapViewTests(unittest.TestCase):
         self.app.show_game()
         self.view = self.app.screen.map_view
         self.city = self.view.city
+        self.app.screen.select_project = lambda _title, _prompt, options: options[0]
         # Known camera: 20 pixels per cell, map corner at the screen corner.
         self.view.scale = 20
         self.view.origin_x = self.view.origin_y = 0
@@ -77,6 +78,15 @@ class MapViewTests(unittest.TestCase):
         zone = self.city.zone_at(3, 3)
         self.assertIsNotNone(zone)
         self.assertEqual((zone.kind, zone.rect), ("commercial", (2, 2, 4, 2)))
+
+    def test_cancelled_project_adds_no_asset_or_cost(self):
+        before_budget = self.app.state.budget
+        before_zones = len(self.city.zones)
+        self.app.screen.select_project = lambda _title, _prompt, _options: None
+        self.view.set_tool("commercial")
+        self.drag((2, 2), (5, 3))
+        self.assertEqual(len(self.city.zones), before_zones)
+        self.assertEqual(self.app.state.budget, before_budget)
 
     def test_overlapping_zone_not_added(self):
         before = len(self.city.zones)
@@ -136,6 +146,12 @@ class MapViewTests(unittest.TestCase):
         self.view._on_press(ev(*corner))
         self.view._on_motion(ev(*self.px(46 + O, 38 + O)))
         self.view._on_release(ev(*self.px(46 + O, 38 + O)))
+        self.assertTrue(zone.under_construction)
+        project = next(project for project in self.app.state.projects
+                       if project.target_id == zone.id)
+        for _ in range(project.months_total):
+            from game import sim
+            sim.advance_month(self.app.state)
         self.assertEqual(zone.rect, (40 + O, 33 + O, 7, 6))
 
     def test_lengthen_road_by_end(self):
@@ -146,6 +162,12 @@ class MapViewTests(unittest.TestCase):
         end = ((45 + O) * 20, (32.5 + O) * 20)              # right end handle
         self.view._on_press(ev(*end))
         self.view._on_release(ev(*self.px(50 + O, 32 + O)))
+        self.assertTrue(main.under_construction)
+        project = next(project for project in self.app.state.projects
+                       if project.target_id == main.id)
+        for _ in range(project.months_total):
+            from game import sim
+            sim.advance_month(self.app.state)
         self.assertEqual((main.x1, main.x2), (20 + O, 50 + O))
 
     def test_delete_key_removes_selection(self):

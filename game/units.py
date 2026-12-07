@@ -50,6 +50,18 @@ def seconds(count):
     return f"{count} {'second' if count == 1 else 'seconds'}"
 
 
+def months(count):
+    count = round(count)
+    return f"{count} {'month' if count == 1 else 'months'}"
+
+
+def years(count):
+    count = round(count, 1)
+    if count == int(count):
+        count = int(count)
+    return f"{count} {'year' if count == 1 else 'years'}"
+
+
 def acres(value):
     """2.5 acres / 1 acre (one decimal place)."""
     value = round(value, 1)

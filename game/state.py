@@ -8,6 +8,7 @@ to JSON.
 import random
 from dataclasses import dataclass, field
 
+from game import catalog
 from game import sim
 from game.citymap import CityMap, starter_map
 
@@ -15,12 +16,47 @@ from game.citymap import CityMap, starter_map
 START_POPULATION_MIN = 100        # people
 START_POPULATION_MAX = 1_000      # people
 START_HAPPINESS = 100.0           # %
-START_BUDGET = 1_000_000          # US dollars
+START_BUDGET = 25_000_000         # US dollars
 
 MONTH_NAMES = [
     "January", "February", "March", "April", "May", "June",
     "July", "August", "September", "October", "November", "December",
 ]
+
+
+@dataclass
+class Infrastructure:
+    id: int
+    kind: str
+    build_cost: float
+    lifetime_months: int
+    target_type: str
+    target_id: int
+    x: int
+    y: int
+    age_months: int = 0
+
+    @property
+    def in_disrepair(self):
+        return self.age_months >= self.lifetime_months
+
+
+@dataclass
+class ConstructionProject:
+    target_type: str
+    target_id: int
+    option_key: str
+    label: str
+    cost: float
+    asset_value: float
+    months_total: int
+    months_remaining: int
+    lifetime_months: int
+    asset_kind: str
+    x: int
+    y: int
+    geometry: list | None = None
+    is_extension: bool = False
 
 
 @dataclass
@@ -35,9 +71,9 @@ class GameState:
     budget_penalty: float = 0.0            # happiness points lost to a negative budget (%)
     last_income: float = 0.0               # $ per month, from the last month that ran
     last_expenses: float = 0.0             # $ per month, from the last month that ran
-    # Phase 4 fills this with built infrastructure. Each item needs
-    # build_cost ($) and in_disrepair (bool).
-    infrastructure: list = field(default_factory=list)
+    infrastructure: list[Infrastructure] = field(default_factory=list)
+    projects: list[ConstructionProject] = field(default_factory=list)
+    next_asset_id: int = 1
     city_map: CityMap = field(default_factory=CityMap)
 
     @property
@@ -60,10 +96,37 @@ def new_game(rng=None, population=None, budget=None):
     rng = rng or random.Random()
     if population is None:
         population = rng.randint(START_POPULATION_MIN, START_POPULATION_MAX)
+    city_map = starter_map()
     state = GameState(
         population=int(population),
         budget=float(START_BUDGET if budget is None else budget),
-        city_map=starter_map(),
+        city_map=city_map,
     )
+    for road in city_map.roads:
+        _add_starting_asset(
+            state, "asphalt_road", round(catalog.ROAD_COST_PER_MILE["asphalt"] * road.miles),
+            catalog.LIFETIME_MONTHS["asphalt_road"], "road", road.id,
+            (road.x1 + road.x2) // 2, (road.y1 + road.y2) // 2,
+        )
+    for zone in city_map.zones:
+        for kind, build_cost, lifetime in catalog.initial_zone_assets(zone):
+            _add_starting_asset(
+                state, kind, build_cost, lifetime, "zone", zone.id,
+                zone.x + zone.w // 2, zone.y + zone.h // 2,
+            )
     state.population_rate = sim.population_rate(state.happiness)
     return state
+
+
+def _add_starting_asset(state, kind, build_cost, lifetime_months, target_type, target_id, x, y):
+    state.infrastructure.append(Infrastructure(
+        id=state.next_asset_id,
+        kind=kind,
+        build_cost=build_cost,
+        lifetime_months=lifetime_months,
+        target_type=target_type,
+        target_id=target_id,
+        x=x,
+        y=y,
+    ))
+    state.next_asset_id += 1

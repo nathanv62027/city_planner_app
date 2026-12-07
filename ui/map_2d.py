@@ -62,10 +62,13 @@ TOOL_CURSORS = {"select": "arrow", "road": "crosshair", "bulldoze": "X_cursor"}
 
 
 class MapView2D:
-    def __init__(self, canvas, city_map, on_change=None):
+    def __init__(self, canvas, city_map, on_change=None, on_project=None, on_need_select=None):
         self.canvas = canvas
         self.city = city_map
         self.on_change = on_change or (lambda: None)
+        self.on_project = on_project
+        self.on_need_select = on_need_select or (lambda _need: None)
+        self.needs = []
         self.scale = DEFAULT_SCALE
         self.origin_x = 0.0   # screen x of the map's top-left corner (pixels)
         self.origin_y = 0.0
@@ -149,6 +152,24 @@ class MapView2D:
         """Keep the compass below the statistics preview card when it is showing."""
         self.top_right_inset = pixels
         self.redraw()
+
+    def set_needs(self, needs):
+        self.needs = list(needs)
+        self.redraw()
+
+    def focus_need(self, need):
+        self.set_tool("select")
+        self._selected_need_id = need.infrastructure_id
+        if need.target_type == "road":
+            self.selected = next(
+                (road for road in self.city.roads if road.id == need.target_id), None)
+        else:
+            self.selected = next(
+                (zone for zone in self.city.zones if zone.id == need.target_id), None)
+        self.center_on(need.x + 0.5, need.y + 0.5)
+        self._clamp_camera()
+        self.redraw()
+        self.on_need_select(need)
 
     # Camera ------------------------------------------------------------------------
     def cell_to_screen(self, cx, cy):
@@ -240,21 +261,37 @@ class MapView2D:
         c = theme.COLORS
         color = c[zone.kind]
         sx0, sy0, sx1, sy1 = self._rect_on_screen(zone.rect)
+        outline = c["bad"] if self._has_need("zone", zone.id) else color
+        fill = c["panel_alt"] if zone.under_construction else theme.blend(color, c["land"], 0.55)
         # Outline drawn 1 pixel inside the zone's edge so it stays fully visible.
         self.canvas.create_rectangle(sx0 + 1, sy0 + 1, sx1 - 1, sy1 - 1,
-                                     fill=theme.blend(color, c["land"], 0.55),
-                                     outline=color, width=2, tags="map")
+                                     fill=fill, outline=outline, width=2, tags="map")
         # Initial (R, C, I, P) in the zone's outline color, sized to the zone.
         smaller_side = min(sx1 - sx0, sy1 - sy0)
         if smaller_side >= INITIAL_MIN_PX:
             size_px = int(max(9, min(INITIAL_MAX_PX, smaller_side * 0.45)))
             self.canvas.create_text((sx0 + sx1) / 2, (sy0 + sy1) / 2, text=ZONE_INITIALS[zone.kind],
                                     fill=color, font=theme.font(-size_px, "bold"), tags="map")
+        if zone.under_construction:
+            self.canvas.create_text(
+                (sx0 + sx1) / 2, (sy0 + sy1) / 2 + 12,
+                text=f"Building · {units.months(zone.months_remaining)}",
+                fill=c["text"], font=theme.font(9, "bold"), tags="map",
+            )
 
     def _draw_road_surface(self, road):
         c = theme.COLORS
         sx0, sy0, sx1, sy1 = self._rect_on_screen(road.rect)
-        self.canvas.create_rectangle(sx0, sy0, sx1, sy1, fill=c["road"], outline="", tags="map")
+        color = c["bad"] if self._has_need("road", road.id) else c["road"]
+        if road.under_construction:
+            color = c["panel_alt"]
+        self.canvas.create_rectangle(sx0, sy0, sx1, sy1, fill=color, outline="", tags="map")
+        if road.under_construction:
+            self.canvas.create_text(
+                (sx0 + sx1) / 2, (sy0 + sy1) / 2,
+                text=f"Building · {units.months(road.months_remaining)}", fill=c["text"],
+                font=theme.font(9, "bold"), tags="map",
+            )
 
     def _draw_selection(self, item):
         c = theme.COLORS
@@ -329,6 +366,29 @@ class MapView2D:
                   f"Zoned land: {units.acres(self.city.total_zoned_acres)}")
         canvas.create_text(w / 2, MARGIN + 8, text=totals, fill=c["text_muted"],
                            font=theme.font(11), tags="map")
+        self._draw_need_pins()
+
+    def _has_need(self, target_type, target_id):
+        return any(
+            need.target_type == target_type and need.target_id == target_id
+            for need in self.needs
+        )
+
+    def _draw_need_pins(self):
+        c = theme.COLORS
+        selected_id = getattr(self, "_selected_need_id", None)
+        for need in self.needs:
+            x, y = self.cell_to_screen(need.x + 0.5, need.y + 0.5)
+            radius = 8
+            fill = c["accent"] if need.infrastructure_id == selected_id else c["bad"]
+            self.canvas.create_oval(
+                x - radius, y - radius, x + radius, y + radius,
+                fill=fill, outline="#ffffff", width=1, tags=("map", "need_pin"),
+            )
+            self.canvas.create_text(
+                x, y, text="!", fill="#ffffff", font=theme.font(10, "bold"),
+                tags=("map", "need_pin"),
+            )
 
     def _draw_preview(self, rect, valid, label, pointer):
         """Outline where the drag would put a zone or road, and its size."""
@@ -386,6 +446,12 @@ class MapView2D:
         self.pan_by(event.x - lx, event.y - ly)
 
     def _on_press(self, event):
+        for need in self.needs:
+            px, py = self.cell_to_screen(need.x + 0.5, need.y + 0.5)
+            if math.hypot(event.x - px, event.y - py) <= 10:
+                self.focus_need(need)
+                self._drag = None
+                return
         cell = self.cell_at(event.x, event.y)
         self._drag = None
         if self.tool == "select":
@@ -441,7 +507,7 @@ class MapView2D:
             return
         candidate = self._candidate(self.cell_at(event.x, event.y))
         if candidate is not None:
-            rect, valid, label, _apply = candidate
+            rect, valid, label, _apply, _metadata = candidate
             self._draw_preview(rect, valid, label, (event.x, event.y))
 
     def _on_release(self, event):
@@ -455,11 +521,15 @@ class MapView2D:
             return
         candidate = self._candidate(self.cell_at(event.x, event.y), drag)
         if candidate is not None:
-            rect, valid, _label, apply = candidate
+            rect, valid, _label, apply, metadata = candidate
             editing = drag["mode"] in ("move_zone", "resize_zone", "move_road", "road_end")
             unchanged = editing and rect == self.selected.rect
-            if valid and not unchanged and apply():
-                self.on_change()
+            if valid and not unchanged:
+                if self.on_project is not None:
+                    if self.on_project(drag["mode"], rect, apply, metadata):
+                        self.on_change()
+                elif apply():
+                    self.on_change()
         self.redraw()
 
     def _candidate(self, cell, drag=None):
@@ -472,14 +542,19 @@ class MapView2D:
             kind = self.tool
             rect = normalize_rect(drag["start"], cell)
             label = f"{ZONE_NAMES[kind]}  •  {units.acres(rect[2] * rect[3] * CELL_ACRES)}"
-            return rect, city.zone_fits(rect), label, lambda: city.add_zone(kind, rect) is not None
+            return (rect, city.zone_fits(rect), label,
+                    lambda: city.add_zone(kind, rect),
+                    {"target_type": "zone", "zone_kind": kind})
 
         if mode == "move_zone":
             zone = self.selected
             x, y, w, h = drag["rect"]
             rect = (x + cell[0] - drag["grab"][0], y + cell[1] - drag["grab"][1], w, h)
             label = f"{ZONE_NAMES[zone.kind]}  •  {units.acres(zone.acres)}"
-            return rect, city.zone_fits(rect, ignore=zone), label, lambda: city.resize_zone(zone, rect)
+            return (rect, city.zone_fits(rect, ignore=zone), label,
+                    lambda: city.resize_zone(zone, rect),
+                    {"target_type": "zone", "target_id": zone.id,
+                     "zone_kind": zone.kind, "old_geometry": zone.rect})
 
         if mode == "resize_zone":
             zone = self.selected
@@ -489,7 +564,10 @@ class MapView2D:
                         "sw": (x + w - 1, y), "se": (x, y)}[drag["corner"]]
             rect = normalize_rect(opposite, cell)
             label = f"{ZONE_NAMES[zone.kind]}  •  {units.acres(rect[2] * rect[3] * CELL_ACRES)}"
-            return rect, city.zone_fits(rect, ignore=zone), label, lambda: city.resize_zone(zone, rect)
+            return (rect, city.zone_fits(rect, ignore=zone), label,
+                    lambda: city.resize_zone(zone, rect),
+                    {"target_type": "zone", "target_id": zone.id,
+                     "zone_kind": zone.kind, "old_geometry": zone.rect})
 
         if mode == "new_road":
             ends = straight_segment(drag["start"], cell)
@@ -516,10 +594,14 @@ class MapView2D:
         label = f"{name}  •  {units.miles(length_cells * CELL_MILES)}"
         valid = city.road_fits(x1, y1, x2, y2, ignore=road)
         if road is None:
-            apply = lambda: city.add_road(x1, y1, x2, y2) is not None
+            apply = lambda: city.add_road(x1, y1, x2, y2)
         else:
             apply = lambda: city.set_road_ends(road, x1, y1, x2, y2)
-        return rect, valid, label, apply
+        metadata = {"target_type": "road", "ends": (x1, y1, x2, y2)}
+        if road is not None:
+            metadata.update({"target_id": road.id, "old_geometry": (
+                road.x1, road.y1, road.x2, road.y2)})
+        return rect, valid, label, apply, metadata
 
     def _bulldoze(self, cell):
         target = self.city.road_at(*cell) or self.city.zone_at(*cell)

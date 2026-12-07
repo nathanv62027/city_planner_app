@@ -18,3 +18,10 @@
 
 **Summary of response:** Checked the project plan, current code layout, repository status, and test suite. Confirmed Phase 4 is the next planned phase and that all 101 current tests pass.
 **Files changed:** [prompt-logs/nathanv62023.md](../prompt-logs/nathanv62023.md)
+
+## 2026-12-07 16:05 (local time)
+**Prompt:**
+> Begin coding phase 4.
+
+**Summary of response:** Implemented Phase 4 infrastructure lifetimes, maintenance and repairs, project pricing and construction progress, to-do cards and map pins, staff trade-offs, and the updated budget model. Added targeted regression tests and updated the spec and phase plan.
+**Files changed:** PLAN.md, spec.md, game/catalog.py, game/construction.py, game/todo.py, game/citymap.py, game/state.py, game/sim.py, game/saves.py, game/units.py, ui/game_screen.py, ui/map_2d.py, ui/project_dialog.py, tests/test_catalog.py, tests/test_construction.py, tests/test_disrepair.py, tests/test_project_dialog.py, tests/test_game_screen.py, tests/test_map_view.py, tests/test_saves.py, tests/test_sim.py, prompt-logs/nathanv62023.md

@@ -25,7 +25,7 @@ class NewGameTests(unittest.TestCase):
             self.assertGreaterEqual(state.population, 100)
             self.assertLessEqual(state.population, 1_000)
             self.assertEqual(state.happiness, 100.0)
-            self.assertEqual(state.budget, 1_000_000)
+            self.assertEqual(state.budget, 25_000_000)
             self.assertEqual(state.month_index, 0)
             self.assertAlmostEqual(state.population_rate, 0.05)
 
@@ -57,9 +57,9 @@ class FormulaTests(unittest.TestCase):
         self.assertEqual(sim.next_population(0, 0.05), 0)
 
     def test_income_examples_from_spec(self):
-        self.assertAlmostEqual(sim.monthly_income(1_000, 100), 30_000)
-        self.assertAlmostEqual(sim.monthly_income(1_000, 50), 22_500)
-        self.assertAlmostEqual(sim.monthly_income(1_000, 0), 15_000)
+        self.assertAlmostEqual(sim.monthly_income(1_000, 100), 150_000)
+        self.assertAlmostEqual(sim.monthly_income(1_000, 50), 112_500)
+        self.assertAlmostEqual(sim.monthly_income(1_000, 0), 75_000)
 
     def test_expenses(self):
         self.assertEqual(sim.monthly_expenses([], staff=2), 14_000)
@@ -69,11 +69,11 @@ class FormulaTests(unittest.TestCase):
 
 
 class AdvanceMonthTests(unittest.TestCase):
-    def test_budget_rises_30000(self):  # validation case 9
+    def test_budget_rises_150000(self):  # validation case 9
         state = GameState(population=1_000, happiness=100.0, budget=1_000_000)
         report = sim.advance_month(state)
-        self.assertAlmostEqual(state.budget, 1_030_000)
-        self.assertAlmostEqual(report.income, 30_000)
+        self.assertAlmostEqual(state.budget, 1_150_000)
+        self.assertAlmostEqual(report.income, 150_000)
         self.assertEqual(report.expenses, 0)
 
     def test_population_grows_and_date_moves(self):
@@ -86,7 +86,7 @@ class AdvanceMonthTests(unittest.TestCase):
     def test_expenses_reduce_budget(self):
         state = GameState(population=1_000, happiness=100.0, budget=100_000, staff=1)
         sim.advance_month(state)
-        self.assertAlmostEqual(state.budget, 100_000 + 30_000 - 7_000)
+        self.assertAlmostEqual(state.budget, 100_000 + 150_000 - 7_000)
 
     def test_negative_budget_costs_5_points_per_month(self):
         state = GameState(population=100, happiness=100.0, budget=-1_000_000)
@@ -98,7 +98,7 @@ class AdvanceMonthTests(unittest.TestCase):
 
     def test_penalty_clears_when_budget_recovers(self):
         state = GameState(population=1_000, happiness=100.0, budget=-10_000)
-        sim.advance_month(state)   # +$30,000 income: budget back above $0
+        sim.advance_month(state)   # $150,000 income: budget back above $0
         self.assertGreater(state.budget, 0)
         self.assertEqual(state.happiness, 100.0)
 

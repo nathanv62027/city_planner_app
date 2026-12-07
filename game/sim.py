@@ -6,8 +6,10 @@ runs one month of the game: budget, then population, then happiness.
 
 from dataclasses import dataclass
 
+from game import construction
+
 # Values from spec.md (starting values, to be tuned during playtesting)
-TAX_PER_RESIDENT = 30            # $ per resident per month
+TAX_PER_RESIDENT = 150           # $ per resident per month
 STAFF_SALARY = 7_000             # $ per staff member per month (about $84,000 per year)
 UPKEEP_RATE = 0.005              # 0.5% of build cost per month
 DISREPAIR_UPKEEP_MULTIPLIER = 2  # upkeep doubles for items in disrepair
@@ -37,7 +39,7 @@ def next_population(population, rate):
 
 
 def monthly_income(population, happiness_pct):
-    """Population × $30 × (0.5 + 0.5 × Happiness)."""
+    """Population × $150 × (0.5 + 0.5 × Happiness)."""
     return population * TAX_PER_RESIDENT * (0.5 + 0.5 * happiness_pct / 100.0)
 
 
@@ -65,10 +67,43 @@ class MonthReport:
 def city_conditions(state):
     """(pct_disrepair, pct_unserved, green_bonus) for the happiness formula.
 
-    Phase 4 computes these from infrastructure, utilities, and parks.
-    Until then the city has no problems and no bonuses.
+    Infrastructure disrepair is measured by asset count. A zone is unserved
+    when water, power, or sewer service is missing.
     """
-    return 0.0, 0.0, 0.0
+    assets = state.infrastructure
+    pct_disrepair = (
+        100.0 * sum(item.in_disrepair for item in assets) / len(assets)
+        if assets else 0.0
+    )
+    zones = state.city_map.zones
+    unserved = sum(
+        zone.under_construction
+        or not (zone.water_served and zone.power_served and zone.sewer_served)
+        for zone in zones
+    )
+    pct_unserved = 100.0 * unserved / len(zones) if zones else 0.0
+    green_bonus = min(
+        10.0, sum(zone.kind == "park" and not zone.under_construction for zone in zones) * 2.0)
+    return pct_disrepair, pct_unserved, green_bonus
+
+
+def refresh_utility_service(state):
+    """Derive zone water and sewer coverage from their supporting assets."""
+    for zone in state.city_map.zones:
+        water_assets = [
+            item for item in state.infrastructure
+            if item.target_type == "zone" and item.target_id == zone.id
+            and item.kind.startswith("water_main")
+        ]
+        sewer_assets = [
+            item for item in state.infrastructure
+            if item.target_type == "zone" and item.target_id == zone.id
+            and item.kind == "sewer_pipe"
+        ]
+        if water_assets:
+            zone.water_served = not any(item.in_disrepair for item in water_assets)
+        if sewer_assets:
+            zone.sewer_served = not any(item.in_disrepair for item in sewer_assets)
 
 
 def advance_month(state):
@@ -97,6 +132,11 @@ def advance_month(state):
         state.budget_penalty += NEGATIVE_BUDGET_PENALTY
     else:
         state.budget_penalty = 0.0
+
+    for item in state.infrastructure:
+        item.age_months += 1
+    construction.advance_projects(state)
+    refresh_utility_service(state)
 
     pct_disrepair, pct_unserved, green_bonus = city_conditions(state)
     state.happiness = happiness(pct_disrepair, pct_unserved, green_bonus, state.budget_penalty)

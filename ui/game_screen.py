@@ -15,10 +15,13 @@ The game clock (spec.md: Time) runs here: one month passes every 60 seconds
 import math
 import time
 import tkinter as tk
+from tkinter import messagebox
 
-from game import growth, sim, units
+from game import catalog, construction, growth, sim, todo, units
+from game.citymap import CELL_ACRES, CELL_MILES
 from ui import theme
 from ui.map_2d import MapView2D
+from ui.project_dialog import choose_project
 from ui.widgets import FlatButton
 
 TOP_BAR_HEIGHT = 52     # pixels
@@ -35,6 +38,7 @@ STAT_ROWS = [
     ("income", "Monthly income"),
     ("expenses", "Monthly expenses"),
     ("tier", "City tier"),
+    ("staff", "Public works staff"),
 ]
 # The main statistics shown on the collapsed preview card: (key, short label).
 PREVIEW_STATS = [
@@ -60,6 +64,7 @@ class GameScreen(tk.Frame):
         self.set_todo_summary(None, 0)
         self._apply_layout()
         self.refresh_stats()
+        self.refresh_todos()
 
         # Game clock
         self.seconds_per_month = app.seconds_per_month
@@ -105,13 +110,48 @@ class GameScreen(tk.Frame):
         # To-do list (left). The arrow collapses it toward the left edge.
         self.todo_panel, self.todo_collapse_button = self._panel(
             "City To-do List", ARROW_LEFT, self.collapse_todo, button_side="right")
+        self.todo_actions = tk.Frame(self.todo_panel, bg=theme.COLORS["panel"])
+        self.todo_actions.pack(fill="x", padx=theme.PAD, pady=(0, theme.PAD_SMALL))
+        self.hire_staff_button = FlatButton(
+            self.todo_actions, "Hire staff", command=self.hire_staff, primary=True, size=10)
+        self.hire_staff_button.pack(side="left", expand=True, fill="x", padx=(0, 3))
+        self.fire_staff_button = FlatButton(
+            self.todo_actions, "Fire staff", command=self.fire_staff, primary=False, size=10)
+        self.fire_staff_button.pack(side="left", expand=True, fill="x", padx=(3, 0))
+        self.staff_summary = tk.Label(
+            self.todo_panel, text="", font=theme.font(10), bg=theme.COLORS["panel"],
+            fg=theme.COLORS["text_muted"], anchor="w",
+        )
+        self.staff_summary.pack(fill="x", padx=theme.PAD, pady=(0, theme.PAD_SMALL))
+        self.todo_canvas = tk.Canvas(
+            self.todo_panel, bg=theme.COLORS["panel"], highlightthickness=0)
+        self.todo_scrollbar = tk.Scrollbar(
+            self.todo_panel, orient="vertical", command=self.todo_canvas.yview)
+        self.todo_canvas.configure(yscrollcommand=self.todo_scrollbar.set)
+        self.todo_scrollbar.pack(side="right", fill="y")
+        self.todo_canvas.pack(side="left", fill="both", expand=True)
+        self.todo_items = tk.Frame(self.todo_canvas, bg=theme.COLORS["panel"])
+        self.todo_window = self.todo_canvas.create_window(
+            (0, 0), window=self.todo_items, anchor="nw")
+        self.todo_items.bind(
+            "<Configure>",
+            lambda _event: self.todo_canvas.configure(
+                scrollregion=self.todo_canvas.bbox("all")),
+        )
+        self.todo_canvas.bind(
+            "<Configure>",
+            lambda event: self.todo_canvas.itemconfigure(self.todo_window, width=event.width),
+        )
         self.todo_placeholder = self._muted_text(
-            self.todo_panel, "No tasks yet. City needs will show up here.")
+            self.todo_items, "No infrastructure needs right now.")
 
         # Map (center): the 2D editing view (spec.md: MAP VIEWS)
         self.map_canvas = tk.Canvas(self.body, bg=c["map_bg"], highlightthickness=0)
         self.map_canvas.grid(row=0, column=1, sticky="nsew")
-        self.map_view = MapView2D(self.map_canvas, self.state.city_map, on_change=self.on_map_change)
+        self.map_view = MapView2D(
+            self.map_canvas, self.state.city_map, on_change=self.on_map_change,
+            on_project=self._on_map_project, on_need_select=self._select_need,
+        )
 
         # Statistics (right). The arrow collapses it toward the right edge.
         self.stats_panel, self.stats_collapse_button = self._panel(
@@ -277,6 +317,11 @@ class GameScreen(tk.Frame):
         self.set_stat("income", units.money_per_month(income))
         self.set_stat("expenses", units.money_per_month(expenses))
         self.set_stat("tier", growth.city_tier(s.population))
+        self.set_stat("staff", f"{s.staff} {'staff member' if s.staff == 1 else 'staff members'}")
+        self.staff_summary.configure(
+            text=f"{s.staff} {'staff member' if s.staff == 1 else 'staff members'}"
+                 f"  •  {units.money(sim.STAFF_SALARY)} per staff member per month")
+        self.fire_staff_button.set_enabled(s.staff > 0)
 
     # Game clock ---------------------------------------------------------------
     def _clock_tick(self):
@@ -295,6 +340,7 @@ class GameScreen(tk.Frame):
         """Advance the simulation by one month and show the new numbers."""
         sim.advance_month(self.state)
         self.refresh_stats()
+        self.refresh_todos()
         if self.state.month_index % 12 == 0:
             if not self.app.save_slot("autosave", notify=False):
                 return
@@ -377,8 +423,26 @@ class GameScreen(tk.Frame):
         super().destroy()
 
     def on_map_change(self):
-        """Called after any zone or road edit. Phase 4 charges construction costs here."""
+        """Refresh references after a zone or road was moved or bulldozed."""
+        zone_ids = {zone.id for zone in self.state.city_map.zones}
+        road_ids = {road.id for road in self.state.city_map.roads}
+        asset_ids = {asset.id for asset in self.state.infrastructure
+                     if (asset.target_type == "zone" and asset.target_id in zone_ids)
+                     or (asset.target_type == "road" and asset.target_id in road_ids)}
+        self.state.infrastructure = [
+            asset for asset in self.state.infrastructure
+            if (asset.target_type == "zone" and asset.target_id in zone_ids)
+            or (asset.target_type == "road" and asset.target_id in road_ids)
+        ]
+        self.state.projects = [
+            project for project in self.state.projects
+            if project.target_type == "infrastructure" and project.target_id in asset_ids
+            or (project.target_type == "zone" and project.target_id in zone_ids)
+            or (project.target_type == "road" and project.target_id in road_ids)
+        ]
+        construction.sync_asset_locations(self.state)
         self.refresh_stats()
+        self.refresh_todos()
 
     # To-do preview -------------------------------------------------------------
 
@@ -387,3 +451,172 @@ class GameScreen(tk.Frame):
         self.todo_preview_task.configure(text=main_task or "No tasks yet")
         noun = "task" if task_count == 1 else "tasks"
         self.todo_preview_count.configure(text=f"{task_count} {noun} waiting")
+
+    def select_project(self, title, prompt, options):
+        return choose_project(
+            self, title, prompt, options, self.state.budget, self.state.staff)
+
+    def _on_map_project(self, mode, rect, apply, metadata):
+        is_new = mode in ("new_zone", "new_road")
+        is_extension = False
+        geometry = None
+        if mode == "new_zone":
+            kind = metadata["zone_kind"]
+            acres = rect[2] * rect[3] * CELL_ACRES
+            options = [catalog.zone_option(kind, acres)]
+            prompt = f"Build this {kind} zone?"
+            target_type = "zone"
+            x, y = rect[0] + rect[2] // 2, rect[1] + rect[3] // 2
+        elif mode == "new_road":
+            x1, y1, x2, y2 = metadata["ends"]
+            miles = ((x2 - x1) + (y2 - y1) + 1) * CELL_MILES
+            options = catalog.road_options(miles, self.state.staff)
+            prompt = "Choose a road surface and construction budget."
+            target_type = "road"
+            x, y = (x1 + x2) // 2, (y1 + y2) // 2
+        else:
+            target_type = metadata["target_type"]
+            target_id = metadata["target_id"]
+            if target_type == "zone":
+                kind = metadata["zone_kind"]
+                old_rect = metadata["old_geometry"]
+                additional_acres = max(
+                    0, (rect[2] * rect[3] - old_rect[2] * old_rect[3]) * CELL_ACRES)
+                if additional_acres == 0:
+                    return bool(apply())
+                options = [catalog.zone_option(kind, additional_acres)]
+                geometry = list(rect)
+                x, y = rect[0] + rect[2] // 2, rect[1] + rect[3] // 2
+                prompt = f"Expand this {kind} zone by {units.acres(additional_acres)}?"
+            else:
+                ends = metadata["ends"]
+                old_ends = metadata["old_geometry"]
+                old_cells = (old_ends[2] - old_ends[0]) + (old_ends[3] - old_ends[1]) + 1
+                new_cells = (ends[2] - ends[0]) + (ends[3] - ends[1]) + 1
+                additional_miles = max(0, new_cells - old_cells) * CELL_MILES
+                if additional_miles == 0:
+                    return bool(apply())
+                options = catalog.road_options(additional_miles, self.state.staff)
+                geometry = list(ends)
+                x, y = (ends[0] + ends[2]) // 2, (ends[1] + ends[3]) // 2
+                prompt = f"Extend this road by {units.miles(additional_miles)}?"
+            is_extension = True
+
+        option = self.select_project("Project proposal", prompt, options)
+        if option is None:
+            return False
+        if is_new:
+            target = apply()
+            if target is None:
+                return False
+            target_id = target.id
+        else:
+            target_id = metadata["target_id"]
+        if not construction.start_project(
+                self.state, option, target_type, target_id, x, y,
+                geometry=geometry, is_extension=is_extension):
+            if is_new and target_type == "zone":
+                self.state.city_map.remove_zone(target)
+            elif is_new:
+                self.state.city_map.remove_road(target)
+            messagebox.showwarning(
+                "Project not started", "The project could not be funded.", parent=self)
+            return False
+        return True
+
+    def refresh_todos(self):
+        needs = todo.generate_needs(self.state)
+        self.map_view.set_needs(needs)
+        self._need_cards = {}
+        for child in self.todo_items.winfo_children():
+            if child is not self.todo_placeholder:
+                child.destroy()
+
+        if needs:
+            self.todo_placeholder.pack_forget()
+            for need in needs:
+                self._build_need_card(need)
+        else:
+            self.todo_placeholder.configure(text="No infrastructure needs right now.")
+            if not self.todo_placeholder.winfo_manager():
+                self.todo_placeholder.pack(fill="x", padx=theme.PAD, pady=theme.PAD_SMALL)
+
+        active = self.state.projects
+        if active:
+            project = min(active, key=lambda item: item.months_remaining)
+            summary = f"{project.label} · {units.months(project.months_remaining)} left"
+        else:
+            summary = needs[0].title if needs else None
+        self.set_todo_summary(summary, len(needs))
+
+    def _build_need_card(self, need):
+        c = theme.COLORS
+        card = tk.Frame(
+            self.todo_items, bg=c["panel_alt"], highlightthickness=1,
+            highlightbackground=(
+                c["accent"] if getattr(self.map_view, "_selected_need_id", None)
+                == need.infrastructure_id else c["border"]
+            ),
+        )
+        card.pack(fill="x", padx=theme.PAD, pady=4)
+        self._need_cards[need.infrastructure_id] = card
+        label = tk.Label(
+            card, text=need.title, font=theme.font(10, "bold"), bg=c["panel_alt"],
+            fg=c["text"], anchor="w", justify="left", wraplength=220,
+        )
+        label.pack(fill="x", padx=theme.PAD_SMALL, pady=(theme.PAD_SMALL, 4))
+        label.bind("<Button-1>", lambda _event, item=need: self.map_view.focus_need(item))
+        action = FlatButton(
+            card, "Review repair options", primary=False, size=10,
+            command=lambda item=need: self._review_need(item),
+        )
+        action.pack(fill="x", padx=theme.PAD_SMALL, pady=(0, theme.PAD_SMALL))
+
+    def _select_need(self, need):
+        for asset_id, card in self._need_cards.items():
+            border = theme.COLORS["accent"] if asset_id == need.infrastructure_id else theme.COLORS["border"]
+            card.configure(highlightbackground=border)
+
+    def _review_need(self, need):
+        self.map_view.focus_need(need)
+        self._repair_need(need)
+
+    def _repair_need(self, need):
+        asset = next(
+            (item for item in self.state.infrastructure
+             if item.id == need.infrastructure_id),
+            None,
+        )
+        if asset is None:
+            return
+        if asset.target_type == "road":
+            target = next(
+                (road for road in self.state.city_map.roads if road.id == asset.target_id),
+                None,
+            )
+            size = target.miles if target is not None else 0
+        else:
+            target = next(
+                (zone for zone in self.state.city_map.zones if zone.id == asset.target_id),
+                None,
+            )
+            size = target.acres if target is not None else 0
+        options = catalog.repair_options(asset, size, self.state.staff)
+        option = self.select_project("Repair proposal", need.title, options)
+        if option is None:
+            return
+        if not construction.start_project(
+                self.state, option, "infrastructure", asset.id, asset.x, asset.y):
+            messagebox.showwarning(
+                "Repair not started", "The repair could not be funded.", parent=self)
+            return
+        self.refresh_stats()
+        self.refresh_todos()
+
+    def hire_staff(self):
+        construction.hire_staff(self.state)
+        self.refresh_stats()
+
+    def fire_staff(self):
+        if construction.fire_staff(self.state):
+            self.refresh_stats()

@@ -5,6 +5,8 @@ import tkinter as tk
 import unittest
 from pathlib import Path
 
+from ui import theme
+
 
 class GameScreenTests(unittest.TestCase):
     def setUp(self):
@@ -92,6 +94,32 @@ class GameScreenTests(unittest.TestCase):
         s.set_todo_summary("Repave Main St", 1)
         self.assertEqual(s.todo_preview_count["text"], "1 task waiting")
 
+    def test_infrastructure_need_updates_panel_and_map_pin(self):
+        state = self.app.state
+        asset = next(item for item in state.infrastructure if item.kind == "asphalt_road")
+        asset.age_months = asset.lifetime_months
+        self.screen.refresh_todos()
+
+        self.assertIn("Main St", self.screen.todo_preview_task["text"])
+        self.assertEqual(self.screen.todo_preview_count["text"], "1 task waiting")
+        need = next(item for item in self.screen.map_view.needs
+                    if item.infrastructure_id == asset.id)
+        self.assertTrue(self.screen.map_canvas.find_withtag("need_pin"))
+        self.screen.map_view.focus_need(need)
+        self.assertEqual(self.screen.map_view.selected.id, asset.target_id)
+        self.assertEqual(
+            self.screen._need_cards[asset.id]["highlightbackground"],
+            theme.COLORS["accent"],
+        )
+
+    def test_staff_actions_update_stats_and_salary(self):
+        self.screen.hire_staff()
+        self.assertEqual(self.screen.stat_values["staff"]["text"], "1 staff member")
+        self.assertIn("$7,000", self.screen.staff_summary["text"])
+        self.assertEqual(self.screen.stat_values["expenses"]["text"], "$92,188 per month")
+        self.screen.fire_staff()
+        self.assertEqual(self.screen.stat_values["staff"]["text"], "0 staff members")
+
 
 class TitleBackgroundTests(unittest.TestCase):
     def setUp(self):
@@ -135,13 +163,14 @@ class ClockAndStatsTests(unittest.TestCase):
 
     def test_new_city_stats_have_units(self):
         s = self.screen
-        self.assertEqual(s.stat_values["budget"]["text"], "$1,000,000")
+        self.assertEqual(s.stat_values["budget"]["text"], "$25,000,000")
         self.assertEqual(s.stat_values["happiness"]["text"], "100%")
         self.assertEqual(s.stat_values["population"]["text"], "1,000 people")
         self.assertEqual(s.stat_values["rate"]["text"], "+5.0% per month")
-        self.assertEqual(s.stat_values["income"]["text"], "$30,000 per month")
-        self.assertEqual(s.stat_values["expenses"]["text"], "$0 per month")
+        self.assertEqual(s.stat_values["income"]["text"], "$150,000 per month")
+        self.assertEqual(s.stat_values["expenses"]["text"], "$85,188 per month")
         self.assertEqual(s.stat_values["tier"]["text"], "Village")
+        self.assertEqual(s.stat_values["staff"]["text"], "0 staff members")
         self.assertEqual(s.stat_preview_values["population"]["text"], "1,000 people")
         self.assertEqual(s.date_label["text"], "January, Year 1")
 
@@ -149,7 +178,7 @@ class ClockAndStatsTests(unittest.TestCase):
         s = self.screen
         s.run_month()
         self.assertEqual(s.date_label["text"], "February, Year 1")
-        self.assertEqual(s.stat_values["budget"]["text"], "$1,030,000")
+        self.assertEqual(s.stat_values["budget"]["text"], "$25,064,812")
         self.assertEqual(s.stat_values["population"]["text"], "1,050 people")
 
     def test_autosaves_every_twelve_months(self):
@@ -174,7 +203,7 @@ class ClockAndStatsTests(unittest.TestCase):
         s._month_deadline = 0
         s._clock_tick()
         self.assertEqual(s.state.month_index, 0)
-        self.assertEqual(s.stat_values["budget"]["text"], "$1,000,000")
+        self.assertEqual(s.stat_values["budget"]["text"], "$25,000,000")
 
     def test_resume_keeps_time_left(self):
         s = self.screen
