@@ -10,6 +10,7 @@ import tempfile
 import tkinter as tk
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from game import saves
 
@@ -111,7 +112,8 @@ class TitleScreenTests(unittest.TestCase):
             screen.menu_button._on_click(None)
             self.assertTrue(screen.paused)
             self.assertTrue(screen._pause_window.winfo_exists())
-            app.return_to_title()
+            with patch("app.messagebox.askyesnocancel", return_value=False):
+                app.return_to_title()
             self.assertIsInstance(app.screen, TitleScreen)
             self.assertTrue((Path(tmp) / "autosave.json").is_file())
 

@@ -73,6 +73,7 @@ class GameScreen(tk.Frame):
         self._paused_remaining = None
         self._clock_job = None
         self._pause_window = None
+        self._pause_overlay = None
         self._esc_binding = app.root.bind("<Escape>", lambda _e: self.open_pause_menu(), add="+")
         self._clock_tick()
 
@@ -341,7 +342,8 @@ class GameScreen(tk.Frame):
         sim.advance_month(self.state)
         self.refresh_stats()
         self.refresh_todos()
-        if self.state.month_index % 12 == 0:
+        if (self.state.month_index % 12 == 0
+                and self.app.settings["autosave_enabled"]):
             if not self.app.save_slot("autosave", notify=False):
                 return
 
@@ -374,12 +376,16 @@ class GameScreen(tk.Frame):
             "Load Game",
             lambda: self.app.open_save_dialog(
                 "load", parent=window, on_loaded=self._open_loaded_state))
+        menu_button(
+            "Settings",
+            lambda: self.app.open_settings_dialog(parent=window))
         menu_button("Quit to Title", self.app.return_to_title)
 
     def _resume_from_menu(self):
         if self._pause_window is not None and self._pause_window.winfo_exists():
             self._pause_window.destroy()
         self._pause_window = None
+        self.app.root.attributes("-alpha", 1.0)
         self.resume()
 
     def _open_loaded_state(self, state):
@@ -400,6 +406,7 @@ class GameScreen(tk.Frame):
             return
         self.paused = True
         self._paused_remaining = max(0.0, self._month_deadline - time.monotonic())
+        self.app.root.attributes("-alpha", 0.62)
         self.countdown_label.pack_forget()
         self.paused_label.pack(side="left", padx=theme.PAD_SMALL)
 
@@ -410,6 +417,7 @@ class GameScreen(tk.Frame):
         self.paused = False
         self._month_deadline = time.monotonic() + self._paused_remaining
         self._paused_remaining = None
+        self.app.root.attributes("-alpha", 1.0)
         self.paused_label.pack_forget()
         self.countdown_label.pack(side="left")
 
@@ -418,6 +426,8 @@ class GameScreen(tk.Frame):
         if self._clock_job is not None:
             self.after_cancel(self._clock_job)
             self._clock_job = None
+        if self.paused:
+            self.app.root.attributes("-alpha", 1.0)
         self.app.root.unbind("<Escape>", self._esc_binding)
         self.map_view.destroy()
         super().destroy()

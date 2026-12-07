@@ -12,11 +12,15 @@ Testing options (not part of normal play):
 """
 
 import argparse
+import copy
 import sys
 import tkinter as tk
 from tkinter import messagebox
 
-from game.saves import SAVE_SLOTS, SAVES_DIR, has_any_save, latest_save_slot, load_game, save_game
+from game.saves import (
+    DEFAULT_SETTINGS, SAVE_SLOTS, SAVES_DIR, has_any_save, latest_save_slot,
+    load_game, load_settings, save_game, save_settings,
+)
 from game.state import new_game
 from ui import theme
 from ui.game_screen import GameScreen
@@ -40,6 +44,13 @@ class App:
         self.seconds_per_month = FAST_SECONDS_PER_MONTH if self.options.fast else SECONDS_PER_MONTH
         self.state = None
         self.screen = None
+        self._saved_snapshot = None
+        try:
+            self.settings = load_settings(saves_dir)
+        except (OSError, ValueError, TypeError) as error:
+            messagebox.showerror("Could not load settings", str(error), parent=root)
+            self.settings = DEFAULT_SETTINGS.copy()
+        theme.apply_theme(self.settings["theme"])
 
         root.title("City Planner")
         root.geometry(WINDOW_SIZE)
@@ -61,11 +72,13 @@ class App:
     def show_game(self):
         """Start a new city and open the game screen."""
         self.state = new_game(population=self.options.population, budget=self.options.budget)
+        self._saved_snapshot = None
         self._switch(GameScreen)
 
     def open_saved_game(self, state):
         """Open an already loaded city."""
         self.state = state
+        self._saved_snapshot = copy.deepcopy(state)
         self._switch(GameScreen)
 
     def continue_game(self):
@@ -80,8 +93,12 @@ class App:
         except (OSError, ValueError, TypeError, KeyError) as error:
             messagebox.showerror("Could not open city", str(error), parent=self.root)
 
-    def open_save_dialog(self, mode, parent=None, on_loaded=None):
-        return SaveSlotDialog(parent or self.root, self, mode, on_loaded)
+    def open_save_dialog(self, mode, parent=None, on_loaded=None, on_saved=None):
+        return SaveSlotDialog(parent or self.root, self, mode, on_loaded, on_saved)
+
+    def open_settings_dialog(self, parent=None):
+        from ui.settings_dialog import SettingsDialog
+        return SettingsDialog(parent or self.root, self)
 
     def load_slot(self, slot):
         return load_game(slot, self.saves_dir)
@@ -92,15 +109,75 @@ class App:
         except (OSError, ValueError, TypeError) as error:
             messagebox.showerror("Could not save city", str(error), parent=self.root)
             return False
+        self._saved_snapshot = copy.deepcopy(self.state)
         if notify:
             messagebox.showinfo("City saved", f"Saved to {SAVE_SLOTS[slot]}.", parent=self.root)
         return True
 
     def return_to_title(self):
-        if not self.save_slot("autosave", notify=False):
+        if self.state is not None and self.has_unsaved_changes():
+            prompt = (
+                "Save a manual slot before returning? Autosave is enabled, so "
+                "your city will be saved either way."
+                if self.settings["autosave_enabled"]
+                else "Save a manual slot before returning? Otherwise, your unsaved "
+                     "city changes will be lost."
+            )
+            answer = messagebox.askyesnocancel(
+                "Unsaved changes", prompt,
+                parent=self.root,
+            )
+            if answer is None:
+                return False
+            if answer:
+                self.open_save_dialog(
+                    "save", parent=getattr(self.screen, "_pause_window", None),
+                    on_saved=self._finish_return_to_title,
+                )
+                return False
+        return self._finish_return_to_title()
+
+    def has_unsaved_changes(self):
+        return self.state is not None and (
+            self._saved_snapshot is None or self.state != self._saved_snapshot
+        )
+
+    def _finish_return_to_title(self):
+        if (self.settings["autosave_enabled"]
+                and not self.save_slot("autosave", notify=False)):
             return False
         self.show_title()
         return True
+
+    def update_settings(self, settings):
+        """Persist settings and refresh the active screen using the new theme."""
+        try:
+            save_settings(settings, self.saves_dir)
+        except (OSError, ValueError, TypeError) as error:
+            messagebox.showerror("Could not save settings", str(error), parent=self.root)
+            return False
+
+        was_game = isinstance(self.screen, GameScreen)
+        was_paused = was_game and self.screen.paused
+        paused_remaining = (
+            self.screen._paused_remaining if was_paused else None
+        )
+        self.settings = settings.copy()
+        theme.apply_theme(self.settings["theme"])
+        self.root.configure(bg=theme.COLORS["bg"])
+        self.root.after_idle(
+            lambda: self._refresh_after_settings(was_game, was_paused, paused_remaining))
+        return True
+
+    def _refresh_after_settings(self, was_game, was_paused, paused_remaining):
+        if not was_game:
+            self.show_title()
+            return
+        self._switch(GameScreen)
+        if was_paused:
+            self.screen.pause()
+            self.screen._paused_remaining = paused_remaining
+            self.screen.open_pause_menu()
 
 
 def non_negative_int(text):

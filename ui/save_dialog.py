@@ -11,11 +11,12 @@ from ui.widgets import FlatButton
 
 
 class SaveSlotDialog(tk.Toplevel):
-    def __init__(self, parent, app, mode, on_loaded=None):
+    def __init__(self, parent, app, mode, on_loaded=None, on_saved=None):
         super().__init__(parent)
         self.app = app
         self.mode = mode
         self.on_loaded = on_loaded
+        self.on_saved = on_saved
         self.title("Save Game" if mode == "save" else "Open City")
         self.configure(bg=theme.COLORS["bg"])
         self.resizable(False, False)
@@ -71,6 +72,8 @@ class SaveSlotDialog(tk.Toplevel):
             return
         if self.app.save_slot(slot):
             self.destroy()
+            if self.on_saved is not None:
+                self.on_saved()
 
     def _load(self, slot):
         try:

@@ -4,6 +4,7 @@ import tempfile
 import tkinter as tk
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from ui import theme
 
@@ -186,6 +187,12 @@ class ClockAndStatsTests(unittest.TestCase):
         self.screen.run_month()
         self.assertTrue((Path(self._tmp.name) / "autosave.json").is_file())
 
+    def test_autosave_setting_disables_monthly_autosave(self):
+        self.app.settings["autosave_enabled"] = False
+        self.screen.state.month_index = 11
+        self.screen.run_month()
+        self.assertFalse((Path(self._tmp.name) / "autosave.json").exists())
+
     def test_normal_speed_is_60_seconds(self):
         self.assertEqual(self.screen.seconds_per_month, 60)
 
@@ -220,9 +227,64 @@ class ClockAndStatsTests(unittest.TestCase):
         s.menu_button._on_click(None)
         self.assertTrue(s.paused)
         self.assertTrue(s._pause_window.winfo_exists())
-        self.app.return_to_title()
+        with patch("app.messagebox.askyesnocancel", return_value=False):
+            self.app.return_to_title()
         self.assertIsNone(s._clock_job)
         self.assertTrue((Path(self._tmp.name) / "autosave.json").is_file())
+
+    def test_quit_to_title_can_cancel_unsaved_changes_prompt(self):
+        with patch("app.messagebox.askyesnocancel", return_value=None):
+            self.assertFalse(self.app.return_to_title())
+        self.assertIs(self.app.screen, self.screen)
+
+    def test_quit_to_title_manual_save_completes_return(self):
+        from ui.save_dialog import SaveSlotDialog
+        from ui.title_screen import TitleScreen
+
+        self.screen.menu_button._on_click(None)
+        dialogs = []
+        open_dialog = self.app.open_save_dialog
+
+        def capture_dialog(*args, **kwargs):
+            dialog = open_dialog(*args, **kwargs)
+            dialogs.append(dialog)
+            return dialog
+
+        with patch("app.messagebox.askyesnocancel", return_value=True):
+            with patch.object(self.app, "open_save_dialog", side_effect=capture_dialog):
+                self.assertFalse(self.app.return_to_title())
+        self.assertIsInstance(dialogs[0], SaveSlotDialog)
+
+        with patch("ui.save_dialog.messagebox.showinfo"):
+            dialogs[0]._save("slot1")
+
+        self.assertIsInstance(self.app.screen, TitleScreen)
+        self.assertTrue((Path(self._tmp.name) / "slot1.json").is_file())
+        self.assertTrue((Path(self._tmp.name) / "autosave.json").is_file())
+
+    def test_quit_to_title_respects_disabled_autosave(self):
+        self.app.settings["autosave_enabled"] = False
+        with patch("app.messagebox.askyesnocancel", return_value=False):
+            self.app.return_to_title()
+        self.assertFalse((Path(self._tmp.name) / "autosave.json").exists())
+
+    def test_settings_apply_theme_and_keep_game_paused(self):
+        from ui.settings_dialog import SettingsDialog
+
+        self.screen.menu_button._on_click(None)
+        dialog = SettingsDialog(self.screen._pause_window, self.app)
+        dialog.theme_choice.set("light")
+        dialog.map_view_choice.set("3d")
+        dialog.autosave_choice.set(False)
+        dialog._save()
+        self.root.update_idletasks()
+
+        self.assertEqual(self.app.settings["theme"], "light")
+        self.assertEqual(self.app.settings["default_map_view"], "3d")
+        self.assertFalse(self.app.settings["autosave_enabled"])
+        self.assertEqual(theme.COLORS, theme.LIGHT)
+        self.assertTrue(self.app.screen.paused)
+        self.assertTrue((Path(self._tmp.name) / "settings.json").is_file())
 
 
 class FastOptionTests(unittest.TestCase):

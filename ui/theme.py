@@ -1,7 +1,4 @@
-"""Colors and fonts for the app (spec.md: VISUAL STYLE).
-
-Dark theme is the default. A light theme is added in a later phase.
-"""
+"""Colors and fonts for the app (spec.md: VISUAL STYLE)."""
 
 import tkinter.font as tkfont
 
@@ -34,7 +31,33 @@ DARK = {
     "water": "#2b4c6f",
 }
 
-# The theme in use. Later phases switch this when the user picks light mode.
+LIGHT = {
+    "bg": "#f2f4f8",
+    "panel": "#ffffff",
+    "panel_alt": "#edf1f7",
+    "map_bg": "#e9edf3",
+    "block": "#d8dee8",
+    "road": "#9aa4b4",
+    "road_major": "#7d889a",
+    "text": "#202938",
+    "text_muted": "#5d6878",
+    "accent": "#1769d2",
+    "accent_hover": "#0f5bbd",
+    "disabled_bg": "#e1e5eb",
+    "disabled_text": "#8a93a0",
+    "border": "#cbd2dc",
+    "good": "#267a3e",
+    "bad": "#bd3434",
+    "land": "#e4e9f0",
+    "void": "#d5dce6",
+    "grid": "#d0d7e1",
+    "residential": "#4d925b",
+    "commercial": "#286cc5",
+    "industrial": "#a66a0a",
+    "park": "#276544",
+    "water": "#2b6f9e",
+}
+
 COLORS = DARK
 
 # Spacing in pixels
@@ -56,6 +79,14 @@ def setup_fonts(root):
             return FONT_FAMILY
     FONT_FAMILY = "TkDefaultFont"
     return FONT_FAMILY
+
+
+def apply_theme(name):
+    """Select the app-wide color palette."""
+    global COLORS
+    if name not in ("dark", "light"):
+        raise ValueError(f"Unknown theme: {name}")
+    COLORS = LIGHT if name == "light" else DARK
 
 
 def font(size=12, weight="normal"):

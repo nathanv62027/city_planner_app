@@ -17,6 +17,50 @@ SAVE_SLOTS = {
     "autosave": "Autosave",
 }
 SETTINGS_FILE = "settings.json"
+DEFAULT_SETTINGS = {
+    "theme": "dark",
+    "default_map_view": "2d",
+    "autosave_enabled": True,
+}
+
+
+def load_settings(saves_dir=SAVES_DIR):
+    """Load user settings, using defaults when no settings file exists."""
+    path = Path(saves_dir) / SETTINGS_FILE
+    if not path.is_file():
+        return DEFAULT_SETTINGS.copy()
+    try:
+        settings = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as error:
+        raise ValueError("The settings file is not valid JSON.") from error
+    return _validate_settings(settings)
+
+
+def save_settings(settings, saves_dir=SAVES_DIR):
+    """Validate and atomically save user settings."""
+    validated = _validate_settings(settings)
+    path = Path(saves_dir) / SETTINGS_FILE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary_path = path.with_suffix(".tmp")
+    temporary_path.write_text(json.dumps(validated, indent=2), encoding="utf-8")
+    temporary_path.replace(path)
+    return path
+
+
+def _validate_settings(settings):
+    if not isinstance(settings, dict):
+        raise ValueError("The settings file must contain an object.")
+    validated = DEFAULT_SETTINGS.copy()
+    for key in validated:
+        if key in settings:
+            validated[key] = settings[key]
+    if validated["theme"] not in ("dark", "light"):
+        raise ValueError("The theme setting must be dark or light.")
+    if validated["default_map_view"] not in ("2d", "3d"):
+        raise ValueError("The default map view must be 2D or 3D.")
+    if not isinstance(validated["autosave_enabled"], bool):
+        raise ValueError("The autosave setting must be true or false.")
+    return validated
 
 
 def _slot_path(slot, saves_dir):

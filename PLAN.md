@@ -109,6 +109,7 @@ Validation cases: 1–3, 8–11.
 
 ## Phase 5: Pause menu, saves, settings
 Build: `pause_menu.py` (menu button and Esc open it; the game screen dims; "Paused" label; the clock stops), Resume / Save Game / Load Game / Settings / Quit to Title. `saves.py`: 3 slots plus autosave as JSON in `saves/`. Each slot shows city name, date, population, budget, and real save time. Overwriting asks for confirmation. Autosave every 12 in-game months and on Quit to Title. Quit asks to save if there are unsaved changes. A damaged or missing file shows an error dialog. Title screen Continue/Load now work. Settings: theme, default map view, autosave on/off (stored in `saves/settings.json`).
+The selected 3D default is persisted in settings; it takes effect when Phase 7 adds the isometric view.
 Tests: `test_saves.py` covers a save→load round trip giving an identical GameState, a damaged JSON raising a friendly error, slot metadata, and autosave timing.
 Check:
 - [ ] Open the menu and wait 2 minutes: nothing changes; Resume restarts the clock.

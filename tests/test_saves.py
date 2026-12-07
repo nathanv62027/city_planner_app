@@ -7,7 +7,10 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from game import catalog, construction
-from game.saves import latest_save_slot, list_saves, load_game, save_game
+from game.saves import (
+    DEFAULT_SETTINGS, latest_save_slot, list_saves, load_game, load_settings,
+    save_game, save_settings,
+)
 from game.state import new_game
 
 
@@ -73,6 +76,28 @@ class SaveGameTests(unittest.TestCase):
             self.assertEqual(loaded.projects, state.projects)
             self.assertTrue(loaded.city_map.zones[-1].under_construction)
             self.assertEqual(loaded.budget, state.budget)
+
+    def test_settings_default_and_round_trip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(load_settings(tmp), DEFAULT_SETTINGS)
+            settings = {
+                "theme": "light",
+                "default_map_view": "3d",
+                "autosave_enabled": False,
+            }
+
+            path = save_settings(settings, tmp)
+
+            self.assertEqual(path.name, "settings.json")
+            self.assertEqual(load_settings(tmp), settings)
+
+    def test_invalid_settings_are_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            settings_path = Path(tmp) / "settings.json"
+            settings_path.write_text(json.dumps({"theme": "blue"}), encoding="utf-8")
+
+            with self.assertRaisesRegex(ValueError, "theme"):
+                load_settings(tmp)
 
 
 if __name__ == "__main__":
