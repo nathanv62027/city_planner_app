@@ -175,6 +175,25 @@ class ClockAndStatsTests(unittest.TestCase):
         self.assertEqual(s.stat_preview_values["population"]["text"], "1,000 people")
         self.assertEqual(s.date_label["text"], "January, Year 1")
 
+    def test_map_view_toggle_preserves_camera(self):
+        from ui.map_iso import MapViewIso
+        self.root.update_idletasks()
+        original_view = self.screen.map_view
+        original_view.scale = 18
+        original_view.center_on(320, 320)
+        camera = original_view.get_camera_state()
+
+        self.screen.toggle_map_view()
+
+        self.assertIsInstance(self.screen.map_view, MapViewIso)
+        self.assertEqual(self.screen.map_view.get_camera_state(), camera)
+        self.assertEqual(self.screen.map_view_toggle["text"], "2D View")
+
+        self.screen.toggle_map_view()
+
+        self.assertEqual(self.screen.map_view.get_camera_state(), camera)
+        self.assertEqual(self.screen.map_view_toggle["text"], "3D View")
+
     def test_month_updates_screen(self):
         s = self.screen
         s.run_month()
@@ -269,6 +288,7 @@ class ClockAndStatsTests(unittest.TestCase):
         self.assertFalse((Path(self._tmp.name) / "autosave.json").exists())
 
     def test_settings_apply_theme_and_keep_game_paused(self):
+        from ui.map_iso import MapViewIso
         from ui.settings_dialog import SettingsDialog
 
         self.screen.menu_button._on_click(None)
@@ -284,6 +304,7 @@ class ClockAndStatsTests(unittest.TestCase):
         self.assertFalse(self.app.settings["autosave_enabled"])
         self.assertEqual(theme.COLORS, theme.LIGHT)
         self.assertTrue(self.app.screen.paused)
+        self.assertIsInstance(self.app.screen.map_view, MapViewIso)
         self.assertTrue((Path(self._tmp.name) / "settings.json").is_file())
 
 

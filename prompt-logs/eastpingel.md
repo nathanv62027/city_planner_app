@@ -53,3 +53,17 @@
 
 **Summary of response:** Implemented population-tier development caps, monthly zone growth and decline based on road access, utility service, and nearby infrastructure condition, plus 2D development shading and building-level icons. Growth state is saved compatibly with older saves; the full suite passes (139 tests).
 **Files changed:** `game/citymap.py`, `game/growth.py`, `game/sim.py`, `ui/map_2d.py`, `tests/test_growth.py`, `tests/test_map_view.py`, `tests/test_saves.py`, `prompt-logs/eastpingel.md`
+
+## 2026-12-07 21:44 (local time)
+**Prompt:**
+> implement phase 7 and afterwards tell me what should be working now and if it is indeed working
+
+**Summary of response:** Implemented the isometric 2.5D map, view switching with camera preservation, settings support, and read-only zone selection. Fixed incremental drag detection and excluded unfinished zones from finished-building rendering; the full suite passes (148 tests). Manual visual checks were not performed.
+**Files changed:** `ui/map_iso.py`, `ui/game_screen.py`, `ui/map_2d.py`, `ui/settings_dialog.py`, `tests/test_iso.py`, `tests/test_game_screen.py`, `tests/test_smoke.py`, `prompt-logs/eastpingel.md`
+
+## 2026-12-07 21:44 (local time)
+**Prompt:**
+> first commit and push everything and update everything from phase 6
+
+**Summary of response:** Confirmed Phase 6 was already committed and pushed at `75be157`, so no Phase 6 changes needed updating; continued with the Phase 7 work and prepared it for validation, commit, and push.
+**Files changed:** `ui/map_iso.py`, `ui/game_screen.py`, `ui/map_2d.py`, `ui/settings_dialog.py`, `tests/test_iso.py`, `tests/test_game_screen.py`, `tests/test_smoke.py`, `prompt-logs/eastpingel.md`

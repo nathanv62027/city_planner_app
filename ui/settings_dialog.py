@@ -33,10 +33,6 @@ class SettingsDialog(tk.Toplevel):
         self._section(body, "Default map view")
         self._radio(body, "2D", self.map_view_choice, "2d")
         self._radio(body, "3D", self.map_view_choice, "3d")
-        tk.Label(
-            body, text="3D view will be available in a later phase.",
-            font=theme.font(10), bg=c["bg"], fg=c["text_muted"], anchor="w",
-        ).pack(fill="x", pady=(0, theme.PAD_SMALL))
 
         tk.Checkbutton(
             body, text="Autosave every 12 months and when quitting to title",

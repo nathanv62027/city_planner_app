@@ -21,6 +21,7 @@ from game import catalog, construction, growth, sim, todo, units
 from game.citymap import CELL_ACRES, CELL_MILES
 from ui import theme
 from ui.map_2d import MapView2D
+from ui.map_iso import MapViewIso
 from ui.project_dialog import choose_project
 from ui.widgets import FlatButton
 
@@ -75,6 +76,10 @@ class GameScreen(tk.Frame):
         self._pause_window = None
         self._pause_overlay = None
         self._esc_binding = app.root.bind("<Escape>", lambda _e: self.open_pause_menu(), add="+")
+        self._view_key_bindings = [
+            (sequence, app.root.bind(sequence, lambda _e: self.toggle_map_view(), add="+"))
+            for sequence in ("<KeyPress-v>", "<KeyPress-V>")
+        ]
         self._clock_tick()
 
     # Top bar ------------------------------------------------------------
@@ -149,10 +154,13 @@ class GameScreen(tk.Frame):
         # Map (center): the 2D editing view (spec.md: MAP VIEWS)
         self.map_canvas = tk.Canvas(self.body, bg=c["map_bg"], highlightthickness=0)
         self.map_canvas.grid(row=0, column=1, sticky="nsew")
-        self.map_view = MapView2D(
-            self.map_canvas, self.state.city_map, on_change=self.on_map_change,
-            on_project=self._on_map_project, on_need_select=self._select_need,
+        self.map_view_mode = self.app.settings["default_map_view"]
+        self.map_view = self._create_map_view(self.map_view_mode)
+        self.map_view_toggle = FlatButton(
+            self.map_canvas, "3D View" if self.map_view_mode == "2d" else "2D View",
+            command=self.toggle_map_view, primary=False, size=10,
         )
+        self.map_view_toggle.place(relx=0.5, rely=1.0, y=-theme.PAD_SMALL, anchor="s")
 
         # Statistics (right). The arrow collapses it toward the right edge.
         self.stats_panel, self.stats_collapse_button = self._panel(
@@ -167,6 +175,37 @@ class GameScreen(tk.Frame):
                              fg=c["text"], anchor="w")
             value.pack(fill="x", padx=theme.PAD_SMALL, pady=(0, 6))
             self.stat_values[key] = value
+
+    def _create_map_view(self, mode, camera=None):
+        if mode == "3d":
+            return MapViewIso(
+                self.map_canvas, self.state.city_map,
+                on_need_select=self._select_need, camera=camera,
+            )
+        return MapView2D(
+            self.map_canvas, self.state.city_map, on_change=self.on_map_change,
+            on_project=self._on_map_project, on_need_select=self._select_need,
+            camera=camera,
+        )
+
+    def toggle_map_view(self):
+        """Switch map renderers while keeping the same world center and zoom."""
+        previous = self.map_view
+        camera = previous.get_camera_state()
+        needs = previous.needs
+        selected = previous.selected
+        selected_need_id = getattr(previous, "_selected_need_id", None)
+        top_right_inset = previous.top_right_inset
+        previous.destroy()
+
+        self.map_view_mode = "3d" if self.map_view_mode == "2d" else "2d"
+        self.map_view = self._create_map_view(self.map_view_mode, camera)
+        self.map_view.selected = selected
+        self.map_view._selected_need_id = selected_need_id
+        self.map_view.set_needs(needs)
+        self.map_view.set_top_right_inset(top_right_inset)
+        self.map_view_toggle.configure(
+            text="3D View" if self.map_view_mode == "2d" else "2D View")
 
     def _panel(self, title, arrow, command, button_side):
         """A side panel with a title and a collapse arrow button."""
@@ -429,6 +468,8 @@ class GameScreen(tk.Frame):
         if self.paused:
             self.app.root.attributes("-alpha", 1.0)
         self.app.root.unbind("<Escape>", self._esc_binding)
+        for sequence, function_id in self._view_key_bindings:
+            self.app.root.unbind(sequence, function_id)
         self.map_view.destroy()
         super().destroy()
 

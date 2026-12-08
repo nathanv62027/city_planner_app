@@ -62,23 +62,27 @@ TOOL_CURSORS = {"select": "arrow", "road": "crosshair", "bulldoze": "X_cursor"}
 
 
 class MapView2D:
-    def __init__(self, canvas, city_map, on_change=None, on_project=None, on_need_select=None):
+    def __init__(self, canvas, city_map, on_change=None, on_project=None, on_need_select=None,
+                 camera=None):
         self.canvas = canvas
         self.city = city_map
         self.on_change = on_change or (lambda: None)
         self.on_project = on_project
         self.on_need_select = on_need_select or (lambda _need: None)
         self.needs = []
-        self.scale = DEFAULT_SCALE
+        self.scale = camera["scale"] if camera is not None else DEFAULT_SCALE
         self.origin_x = 0.0   # screen x of the map's top-left corner (pixels)
         self.origin_y = 0.0
+        self._pending_center = camera["center"] if camera is not None else None
         self.top_right_inset = 0  # pixels kept free at the top right (stats preview card)
         self.tool = "select"
         self.selected = None      # the selected Zone or Road
         self._drag = None         # what the current mouse drag is doing
-        self._centered = False
+        self._centered = camera is not None
         self._last_size = None
         self._pan_last = None
+        if self._pending_center is not None:
+            self.center_on(*self._pending_center)
 
         canvas.configure(bg=theme.COLORS["void"], cursor="arrow")
         self._build_toolbar()
@@ -138,6 +142,7 @@ class MapView2D:
             button.configure(padx=10, pady=2)
             button.pack(fill="x", pady=2)
         box.place(relx=1.0, rely=1.0, x=-MARGIN, y=-MARGIN, anchor="se")
+        self.zoom_box = box
 
     def set_tool(self, name):
         self.tool = name
@@ -188,6 +193,13 @@ class MapView2D:
         w, h = self._canvas_size()
         self.origin_x = w / 2 - cx * self.scale
         self.origin_y = h / 2 - cy * self.scale
+
+    def get_camera_state(self):
+        w, h = self._canvas_size()
+        return {
+            "scale": self.scale,
+            "center": self.screen_to_cell(w / 2, h / 2),
+        }
 
     def zoom_at(self, px, py, factor):
         """Zoom in or out keeping the point under the mouse in place."""
@@ -438,7 +450,10 @@ class MapView2D:
 
     # Mouse -------------------------------------------------------------------------
     def _on_configure(self, event):
-        if not self._centered:
+        if self._pending_center is not None:
+            self.center_on(*self._pending_center)
+            self._pending_center = None
+        elif not self._centered:
             self.center_on(self.city.width / 2, self.city.height / 2)
             self._centered = True
         elif self._last_size is not None:
@@ -661,6 +676,8 @@ class MapView2D:
         for seq, funcid in self._key_bindings:
             root.unbind(seq, funcid)
         self._key_bindings = []
+        self.toolbar.destroy()
+        self.zoom_box.destroy()
 
 
 def touchpad_deltas(delta):

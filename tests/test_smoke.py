@@ -14,7 +14,7 @@ from unittest.mock import patch
 
 from game import saves
 
-MODULES = ["app", "game.saves", "game.state", "game.sim", "game.units", "game.growth", "game.citymap", "ui.theme", "ui.widgets", "ui.title_screen", "ui.game_screen", "ui.map_2d"]
+MODULES = ["app", "game.saves", "game.state", "game.sim", "game.units", "game.growth", "game.citymap", "ui.theme", "ui.widgets", "ui.title_screen", "ui.game_screen", "ui.map_2d", "ui.map_iso"]
 
 
 class ImportTests(unittest.TestCase):
