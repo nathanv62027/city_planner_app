@@ -12,6 +12,7 @@ class GrowthTests(unittest.TestCase):
         city_map = CityMap()
         self.zone = city_map.add_zone("commercial", (10, 10, 4, 4))
         self.road = city_map.add_road(10, 9, 13, 9)
+        city_map.add_zone("residential", (100, 100, 120, 100))
         self.state = GameState(population=300_000, city_map=city_map)
 
     def advance(self, months):
@@ -51,6 +52,9 @@ class GrowthTests(unittest.TestCase):
 
     def test_well_served_starter_zone_reaches_metropolis_level(self):
         state = new_game(population=300_000)
+        state.city_map.add_zone("residential", (100, 100, 120, 100))
+        state.happiness = sim.current_happiness(state)
+        state.population_rate = sim.population_rate(state.happiness)
         commercial_zone = next(
             zone for zone in state.city_map.zones if zone.kind == "commercial")
         for _ in range(18):

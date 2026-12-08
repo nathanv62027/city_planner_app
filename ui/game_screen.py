@@ -582,20 +582,24 @@ class GameScreen(tk.Frame):
 
     def refresh_todos(self):
         needs = todo.generate_needs(self.state)
+        housing_need = todo.housing_need(self.state)
         if isinstance(self.map_view, MapViewIso):
             self.map_view.set_population(self.state.population, redraw=False)
         self.map_view.set_needs(needs)
         self._need_cards = {}
+        self._housing_need_card = None
         for child in self.todo_items.winfo_children():
             if child is not self.todo_placeholder:
                 child.destroy()
 
-        if needs:
+        if needs or housing_need is not None:
             self.todo_placeholder.pack_forget()
+            if housing_need is not None:
+                self._build_housing_need_card(housing_need)
             for need in needs:
                 self._build_need_card(need)
         else:
-            self.todo_placeholder.configure(text="No infrastructure needs right now.")
+            self.todo_placeholder.configure(text="No city needs right now.")
             if not self.todo_placeholder.winfo_manager():
                 self.todo_placeholder.pack(fill="x", padx=theme.PAD, pady=theme.PAD_SMALL)
 
@@ -603,9 +607,35 @@ class GameScreen(tk.Frame):
         if active:
             project = min(active, key=lambda item: item.months_remaining)
             summary = f"{project.label} · {units.months(project.months_remaining)} left"
+        elif housing_need is not None:
+            summary = housing_need.title
         else:
             summary = needs[0].title if needs else None
-        self.set_todo_summary(summary, len(needs))
+        self.set_todo_summary(summary, len(needs) + int(housing_need is not None))
+
+    def _build_housing_need_card(self, need):
+        c = theme.COLORS
+        card = tk.Frame(
+            self.todo_items, bg=c["panel_alt"], highlightthickness=1,
+            highlightbackground=c["border"],
+        )
+        card.pack(fill="x", padx=theme.PAD, pady=4)
+        self._housing_need_card = card
+        label = tk.Label(
+            card, text=need.title, font=theme.font(10, "bold"), bg=c["panel_alt"],
+            fg=c["text"], anchor="w", justify="left", wraplength=220,
+        )
+        label.pack(fill="x", padx=theme.PAD_SMALL, pady=(theme.PAD_SMALL, 4))
+        action = FlatButton(
+            card, "Add residential space", primary=False, size=10,
+            command=self._start_residential_zone,
+        )
+        action.pack(fill="x", padx=theme.PAD_SMALL, pady=(0, theme.PAD_SMALL))
+
+    def _start_residential_zone(self):
+        if not isinstance(self.map_view, MapView2D):
+            self.toggle_map_view()
+        self.map_view.set_tool("residential")
 
     def _build_need_card(self, need):
         c = theme.COLORS

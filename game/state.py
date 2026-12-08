@@ -113,6 +113,7 @@ def new_game(rng=None, population=None, budget=None):
                 state, kind, build_cost, lifetime, "zone", zone.id,
                 zone.x + zone.w // 2, zone.y + zone.h // 2,
             )
+    state.happiness = sim.current_happiness(state)
     state.population_rate = sim.population_rate(state.happiness)
     return state
 

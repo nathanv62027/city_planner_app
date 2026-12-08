@@ -129,6 +129,22 @@ class GameScreenTests(unittest.TestCase):
             theme.COLORS["accent"],
         )
 
+    def test_housing_need_offers_residential_drawing_tool(self):
+        self.app.state.population = 1_500
+        self.screen.refresh_todos()
+
+        self.assertIn("300 people", self.screen.todo_preview_task["text"])
+        self.assertIn("20%", self.screen.todo_preview_task["text"])
+        self.assertEqual(self.screen.todo_preview_count["text"], "1 task waiting")
+        self.assertIsNotNone(self.screen._housing_need_card)
+
+        if self.screen.map_view_mode == "2d":
+            self.screen.toggle_map_view()
+        self.screen._start_residential_zone()
+
+        self.assertEqual(self.screen.map_view_mode, "2d")
+        self.assertEqual(self.screen.map_view.tool, "residential")
+
     def test_staff_actions_update_stats_and_salary(self):
         self.screen.hire_staff()
         self.assertEqual(self.screen.stat_values["staff"]["text"], "1 staff member")

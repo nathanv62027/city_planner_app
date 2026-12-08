@@ -7,7 +7,7 @@ Players will plan out when and where to place infrastructure. They will then be 
 Players should be able to explain how infrastructure choices affect city growth, public budgets, and residents’ well-being.
 
 ## INPUTS:
-- City To-do List: The User chooses how to use budget to address city infrastructure needs, those needs being generated and given as options under the City To-do List. City infrastructure needs is all encompassing, including utilities, storm/sewer, roads, etc. Each to-do item also appears as a pin on the map at the place it affects, so the user can see where the problem is.
+- City To-do List: The User chooses how to use budget to address city infrastructure needs, those needs being generated and given as options under the City To-do List. City infrastructure needs is all encompassing, including utilities, storm/sewer, roads, etc. Each infrastructure to-do item also appears as a pin on the map at the place it affects. The citywide housing-shortage task is not pinned to one location; its action selects the Residential tool.
 - City Map: The User can choose how to organize their city, which is separated into different color coded areas representing city zones, rather than individual buildings. The user can move, shrink, and expand city zones, as well as roads. Editing zones, roads, and infrastructure is done in the 2D map view (see MAP VIEWS).
 - Trade-offs: Cheap infrastructure will deteriorate faster, Expensive infrastructure lasts longer, and hiring more city engineer/public works staff will open more efficient options of infrastructure to the user, at the cost of additional staff. The user chooses between these and balances budget when presented with challenges.
 - Pause Menu: The user opens the pause menu with a menu button or the Esc key to pause the game, save, load, change settings, or quit (see SAVE AND PAUSE MENU).
@@ -15,8 +15,9 @@ Players should be able to explain how infrastructure choices affect city growth,
 
 ## CALCULATIONS:
 - City Happiness: Is a percentage, starts at 100%, gets smaller by percent of infrastructure in disrepair and percent lack of utilities, gets bonuses from green spaces, green buildings, green infrastructure, etc.
-    - Happiness (%) = 100% − (% of infrastructure in disrepair) − (% of zones without full utility service) + green bonus (up to +10%), kept between 0% and 100%.
-- City Population: Is an integer (people), starts at a random number between 100 and 1,000 people, and changes each month by the population rate.
+    - Happiness (%) = 100% − (% of infrastructure in disrepair) − (% of zones without full utility service) + green bonus (up to +10%), then subtract the percent of residents over residential capacity. Keep the final value between 0% and 100%.
+- City Population: Is an integer (people), starts at a random number between 100 and 1,000 people, and changes each month by the population rate. Residential capacity is a soft limit: population can exceed it, but residents over capacity are affected.
+- Residential Capacity: Each completed residential grid cell (2.5 acres) supports 25 people. Total capacity is 25 times the number of completed residential cells. The percent of residents affected is (population above capacity ÷ total population) × 100. A residential shortage creates a City To-do List item; new residential capacity counts once construction is complete.
 - Population Rate: Is a decimal (change per month), dependent on city happiness. If city happiness is above 50%, amongst other factors, decimal is positive, otherwise negative.
     - Starting formula: Population Rate = (Happiness − 50) ÷ 1,000 per month. At 100% happiness the city grows 5% per month; at 0% it shrinks 5% per month.
     - New Population = Population × (1 + Population Rate), rounded to a whole number of people.
@@ -49,6 +50,7 @@ Players should be able to explain how infrastructure choices affect city growth,
 - City Happiness or Happiness of the Population is decided by having both enough utilities being supplied and having as little infrastructure listed as deteriorated as possible.
 - Population growth based off size of infrastructure construction/upgrades. The better the infrastructure, the more people will want to move there.
 - City Growth on the Map: the city's growth is shown visually on the city map. A small city shows one or two small shops in its business district; a large city with a large population shows skyscrapers. See CITY GROWTH VISUALS.
+- Residential shortage: when population exceeds completed residential capacity, a City To-do List item shows how many people and what share of the population are over capacity. The same share lowers happiness in percentage points. The task's action selects the Residential tool in the 2D map.
 - Every number shown to the user has a unit label (for example: $, people, %, per month, years, miles, acres, stories).
 
 ## CITY GROWTH VISUALS:
@@ -163,6 +165,7 @@ Rerun these after every change.
 17. Collapsible panels: collapsing the to-do list or the statistics panel widens the map and shows its preview card (main task, or budget, happiness, and population). Clicking the card opens the panel again. With both collapsed, the map fills the screen width.
 18. Construction: a 60-acre residential zone costs about $2,400,000 and takes about 13 months; Cancel charges nothing, Build pays up front, and the zone completes after 13 months. An over-budget project cannot start.
 19. Infrastructure: a 15-year asphalt road enters disrepair after 180 months, doubles upkeep, lowers happiness, and creates a repair task with a matching map pin. Hiring 2 staff members unlocks concrete road work; staff salaries add $7,000 per staff member per month.
+20. Residential capacity: the starter city has 48 residential cells and supports 1,200 people. With a population of 1,500, the to-do list reports 300 people (20% of the population) over capacity and happiness is reduced by 20 percentage points. The task's action selects the Residential tool; completed residential construction raises capacity and updates the shortfall.
 
 ## TEAM WORKFLOW:
 - Nathan created the folders and the repository, worked on the purpose/out of scope/user portions of spec.md.

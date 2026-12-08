@@ -21,6 +21,7 @@ FEET_PER_MILE = 5_280
 SQUARE_FEET_PER_ACRE = 43_560
 CELL_MILES = CELL_FEET / FEET_PER_MILE                    # 0.0625 miles
 CELL_ACRES = CELL_FEET * CELL_FEET / SQUARE_FEET_PER_ACRE  # 2.5 acres
+RESIDENTS_PER_CELL = 25
 MAP_CELLS = 640                 # map is 640 x 640 cells (40 miles x 40 miles)
 MIN_ROAD_CELLS = 2              # shortest road: 2 cells (660 feet)
 
@@ -167,6 +168,15 @@ class CityMap:
     @property
     def total_zoned_acres(self):
         return sum(zone.acres for zone in self.zones)
+
+    @property
+    def residential_capacity(self):
+        """People supported by completed residential grid cells."""
+        return RESIDENTS_PER_CELL * sum(
+            zone.w * zone.h
+            for zone in self.zones
+            if zone.kind == "residential" and not zone.under_construction
+        )
 
     # Placement rules -----------------------------------------------------------
     def zone_fits(self, rect, ignore=None):

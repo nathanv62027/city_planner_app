@@ -5,6 +5,20 @@
 **Summary of response:** Pulled the latest changes from `origin/main` with a fast-forward update. The specification contains no validation cases to run.
 **Files changed:** `prompt-logs/eastpingel.md`
 
+## 2026-12-07 22:33 (local time)
+**Prompt:**
+> soft_capacity
+
+**Summary of response:** Implemented the selected soft housing-capacity model: residents above completed residential capacity create an actionable to-do item, and their share of the population lowers happiness by the same number of percentage points. Added capacity, simulation, task, and UI tests and updated the specification and validation checklist.
+**Files changed:** `PLAN.md`, `game/citymap.py`, `game/sim.py`, `game/state.py`, `game/todo.py`, `spec.md`, `tests/test_game_screen.py`, `tests/test_growth.py`, `tests/test_housing.py`, `tests/test_sim.py`, `ui/game_screen.py`, `prompt-logs/eastpingel.md`
+
+## 2026-12-07 22:23 (local time)
+**Prompt:**
+> Cap population at 25 people per 2.5 acres (so 25 per every unit on the grid shown on the game map). This will make it so the user will have something to do soon when their game loads because the game already loads with 120 acres of residential space, which fits 1,200 people with this new rule. When residential space is too small add this to the to do list on the left and make it start affecting the happiness of the city by the percent of the population affected
+
+**Summary of response:** Verified the starter map has 48 residential grid cells (120 acres), which gives capacity for 1,200 people at the requested density. Found that a strict population cap would prevent over-capacity residents and therefore make the requested overcrowding happiness penalty unreachable; asked which behavior to use before implementing.
+**Files changed:** `prompt-logs/eastpingel.md`
+
 ## 2026-12-03 12:58 (local time)
 **Prompt:**
 > pull latest changes from Github

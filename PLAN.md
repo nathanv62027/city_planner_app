@@ -1,7 +1,7 @@
 # Build Plan: City Planner (phased)
 
 ## Context
-spec.md defines a Python + Tkinter desktop sim with a pause/save menu, growth visuals, 2D/3D isometric map, budget/happiness/population formulas, and 19 validation cases. This plan builds the app in 8 phases. Each phase ends with steps the team can run to check it works before it is pushed.
+spec.md defines a Python + Tkinter desktop sim with a pause/save menu, growth visuals, 2D/3D isometric map, budget/happiness/population formulas, and 20 validation cases. This plan builds the app in 8 phases. Each phase ends with steps the team can run to check it works before it is pushed.
 
 Decisions made with the user:
 - Automated tests use Python's built-in `unittest` (nothing to install).
@@ -147,8 +147,8 @@ Check:
 - [ ] Switch between light and dark themes in Settings; the choice is kept after restart.
 - [ ] Go through every screen: every number has a unit (case 16).
 - [ ] Play 20 minutes at normal speed: the city can grow without the budget running out right away.
-- [ ] Run all 19 validation cases on Mac AND on a Windows machine.
-Validation cases: 1–19.
+- [ ] Run all 20 validation cases on Mac AND on a Windows machine.
+Validation cases: 1–20.
 
 ---
 

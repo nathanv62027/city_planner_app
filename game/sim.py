@@ -21,11 +21,18 @@ def clamp(value, low, high):
     return max(low, min(high, value))
 
 
-def happiness(pct_disrepair=0.0, pct_unserved=0.0, green_bonus=0.0, budget_penalty=0.0):
+def happiness(pct_disrepair=0.0, pct_unserved=0.0, green_bonus=0.0,
+              budget_penalty=0.0, pct_over_capacity=0.0):
     """Happiness (%) = 100 − % in disrepair − % of zones without full utilities
-    + green bonus (up to +10%) − negative-budget penalty, kept between 0% and 100%."""
+    + green bonus (up to +10%) − negative-budget penalty, then subtract the
+    percent of residents over housing capacity. The result stays between 0% and 100%.
+    """
     bonus = clamp(green_bonus, 0.0, GREEN_BONUS_MAX)
-    return clamp(100.0 - pct_disrepair - pct_unserved + bonus - budget_penalty, 0.0, 100.0)
+    base_happiness = clamp(
+        100.0 - pct_disrepair - pct_unserved + bonus - budget_penalty,
+        0.0, 100.0,
+    )
+    return clamp(base_happiness - pct_over_capacity, 0.0, 100.0)
 
 
 def population_rate(happiness_pct):
@@ -87,6 +94,28 @@ def city_conditions(state):
     return pct_disrepair, pct_unserved, green_bonus
 
 
+def housing_shortage(state):
+    """Return (people over capacity, percent of population over capacity)."""
+    affected_people = max(0, state.population - state.city_map.residential_capacity)
+    pct_affected = (
+        100.0 * affected_people / state.population if state.population else 0.0
+    )
+    return affected_people, pct_affected
+
+
+def current_happiness(state):
+    """Calculate happiness from current conditions without advancing a month."""
+    pct_disrepair, pct_unserved, green_bonus = city_conditions(state)
+    _, pct_over_capacity = housing_shortage(state)
+    return happiness(
+        pct_disrepair=pct_disrepair,
+        pct_unserved=pct_unserved,
+        green_bonus=green_bonus,
+        budget_penalty=state.budget_penalty,
+        pct_over_capacity=pct_over_capacity,
+    )
+
+
 def refresh_utility_service(state):
     """Derive zone water and sewer coverage from their supporting assets."""
     for zone in state.city_map.zones:
@@ -139,8 +168,7 @@ def advance_month(state):
     refresh_utility_service(state)
     growth.advance_growth(state)
 
-    pct_disrepair, pct_unserved, green_bonus = city_conditions(state)
-    state.happiness = happiness(pct_disrepair, pct_unserved, green_bonus, state.budget_penalty)
+    state.happiness = current_happiness(state)
     state.population_rate = population_rate(state.happiness)
     state.month_index += 1
 

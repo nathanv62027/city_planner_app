@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from game import sim, units
 from game.catalog import asset_label
 
 
@@ -13,6 +14,19 @@ class Need:
     y: int
     target_type: str
     target_id: int
+
+
+@dataclass(frozen=True)
+class HousingNeed:
+    affected_people: int
+    percent_affected: float
+
+    @property
+    def title(self):
+        return (
+            f"Residential space is short by {units.people(self.affected_people)} "
+            f"({units.percent(self.percent_affected)} of population)"
+        )
 
 
 def generate_needs(state):
@@ -32,6 +46,13 @@ def generate_needs(state):
             asset.id, title, asset.x, asset.y, asset.target_type, asset.target_id,
         ))
     return needs
+
+
+def housing_need(state):
+    affected_people, percent_affected = sim.housing_shortage(state)
+    if not affected_people:
+        return None
+    return HousingNeed(affected_people, percent_affected)
 
 
 def _location_name(state, asset):

@@ -8,7 +8,14 @@ import unittest
 from dataclasses import dataclass
 
 from game import growth, sim, units
+from game.citymap import CityMap
 from game.state import GameState, format_date, new_game
+
+
+def city_map_with_housing():
+    city = CityMap()
+    city.add_zone("residential", (10, 10, 40, 40))
+    return city
 
 
 @dataclass
@@ -79,26 +86,36 @@ class AdvanceMonthTests(unittest.TestCase):
         self.assertGreater(state.budget, 0)
 
     def test_budget_rises_150000(self):  # validation case 9
-        state = GameState(population=1_000, happiness=100.0, budget=1_000_000)
+        state = GameState(
+            population=1_000, happiness=100.0, budget=1_000_000,
+            city_map=city_map_with_housing(),
+        )
         report = sim.advance_month(state)
         self.assertAlmostEqual(state.budget, 1_150_000)
         self.assertAlmostEqual(report.income, 150_000)
         self.assertEqual(report.expenses, 0)
 
     def test_population_grows_and_date_moves(self):
-        state = GameState(population=1_000, happiness=100.0)
+        state = GameState(
+            population=1_000, happiness=100.0, city_map=city_map_with_housing())
         sim.advance_month(state)
         self.assertEqual(state.population, 1_050)
         self.assertEqual(state.month_index, 1)
         self.assertEqual(state.date_text, "February, Year 1")
 
     def test_expenses_reduce_budget(self):
-        state = GameState(population=1_000, happiness=100.0, budget=100_000, staff=1)
+        state = GameState(
+            population=1_000, happiness=100.0, budget=100_000, staff=1,
+            city_map=city_map_with_housing(),
+        )
         sim.advance_month(state)
         self.assertAlmostEqual(state.budget, 100_000 + 150_000 - 7_000)
 
     def test_negative_budget_costs_5_points_per_month(self):
-        state = GameState(population=100, happiness=100.0, budget=-1_000_000)
+        state = GameState(
+            population=100, happiness=100.0, budget=-1_000_000,
+            city_map=city_map_with_housing(),
+        )
         sim.advance_month(state)
         self.assertEqual(state.happiness, 95.0)
         sim.advance_month(state)
@@ -106,7 +123,10 @@ class AdvanceMonthTests(unittest.TestCase):
         self.assertAlmostEqual(state.population_rate, 0.04)
 
     def test_penalty_clears_when_budget_recovers(self):
-        state = GameState(population=1_000, happiness=100.0, budget=-10_000)
+        state = GameState(
+            population=1_000, happiness=100.0, budget=-10_000,
+            city_map=city_map_with_housing(),
+        )
         sim.advance_month(state)   # $150,000 income: budget back above $0
         self.assertGreater(state.budget, 0)
         self.assertEqual(state.happiness, 100.0)
