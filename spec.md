@@ -172,6 +172,6 @@ Rerun these after every change.
 22. Zone expansion construction: expanding a completed zone keeps its existing footprint in service while the proposed added footprint is visible in both map views. A second project on that zone is blocked with an active-construction message until the first project completes; then the expanded area is applied.
 
 ## TEAM WORKFLOW:
-- Nathan created the folders and the repository, worked on the purpose/out of scope/user portions of spec.md.
-- Easton worked on inputs/calculations/outputs/screens portions of spec.md.
-- Alex worked on refining spec.md through claude. Added team workflow/validation cases in spec.md.
+- Nathan created the folders and the repository, worked on the purpose/out of scope/user portions of spec.md. When building the app implemented phases 4-5 as detailed in PLAN.md.
+- Easton worked on inputs/calculations/outputs/screens portions of spec.md. When building the app implemented phases 6-8 plus additional refinements as detailed in PLAN.md.
+- Alex worked on refining spec.md through claude. Added team workflow/validation cases in spec.md. When bulding the app implemented phases 1-3 as detailed in PLAN.md.

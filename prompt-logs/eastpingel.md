@@ -131,6 +131,13 @@
 **Summary of response:** Investigated the misleading insufficient-funds warning. The failure occurred because a zone already had active construction, not because its budget was too low; fixed the warning and made zone expansions show their planned footprint while leaving completed areas in service.
 **Files changed:** `game/construction.py`, `ui/game_screen.py`, `ui/map_2d.py`, `ui/map_iso.py`, `tests/test_construction.py`, `tests/test_game_screen.py`, `tests/test_map_view.py`, `tests/test_iso.py`, `spec.md`, `PLAN.md`, `prompt-logs/eastpingel.md`
 
+## 2026-12-08 11:21 (local time)
+**Prompt:**
+> pull latest changes from github and update/sync everything, this last commit being the final contributions of team members being written in the spec that I just did
+
+**Summary of response:** Pulled from `origin/main` (already up to date), preserved the local team-contribution update in the spec, and verified the project test suite (187 tests passed). Committed and pushed the spec and prompt-log updates.
+**Files changed:** `spec.md`, `prompt-logs/eastpingel.md`
+
 ## 2026-12-07 23:05 (local time)
 **Prompt:**
 > Nevermind I think it might be a problem actually with when something is being built. While I had a residential space being built it said insufficient funds when I tried expanding it. When it finished building I was then able to expand it but when I expanded it it went back into being built mode and didn't show the would be expanded area for after it finished building
