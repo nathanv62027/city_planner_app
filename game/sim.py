@@ -6,7 +6,7 @@ runs one month of the game: budget, then population, then happiness.
 
 from dataclasses import dataclass
 
-from game import construction
+from game import construction, growth
 
 # Values from spec.md (starting values, to be tuned during playtesting)
 TAX_PER_RESIDENT = 150           # $ per resident per month
@@ -137,6 +137,7 @@ def advance_month(state):
         item.age_months += 1
     construction.advance_projects(state)
     refresh_utility_service(state)
+    growth.advance_growth(state)
 
     pct_disrepair, pct_unserved, green_bonus = city_conditions(state)
     state.happiness = happiness(pct_disrepair, pct_unserved, green_bonus, state.budget_penalty)

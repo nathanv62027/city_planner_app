@@ -270,6 +270,24 @@ class MapViewTests(unittest.TestCase):
         # No zone sizes on the map until a zone is selected (the totals line at the top is separate).
         self.assertFalse(any("acres" in t and not t.startswith("Roads:") for t, _, _ in texts))
 
+    def test_development_level_changes_zone_fill_and_building_icon(self):
+        from ui import theme
+        zone = self.city.zone_at(40 + O, 33 + O)
+        canvas = self.view.canvas
+        zone.development_level = 1
+        self.view.redraw()
+        level_one_fill = canvas.itemcget(canvas.find_withtag(f"zone_{zone.id}")[0], "fill")
+
+        zone.development_level = 3
+        self.view.redraw()
+        level_three_fill = canvas.itemcget(canvas.find_withtag(f"zone_{zone.id}")[0], "fill")
+        icon_items = canvas.find_withtag(f"development_icon_{zone.id}")
+
+        self.assertNotEqual(level_one_fill, level_three_fill)
+        self.assertNotEqual(level_three_fill, theme.COLORS["panel_alt"])
+        self.assertEqual(len(icon_items), 3)
+        self.assertTrue(all(canvas.type(item) == "rectangle" for item in icon_items))
+
     def test_no_road_labels(self):
         self.view.redraw()
         self.assertFalse(any("Main St" in t or "Center Ave" in t for t, _, _ in self.texts()))

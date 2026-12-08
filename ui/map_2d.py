@@ -262,21 +262,49 @@ class MapView2D:
         color = c[zone.kind]
         sx0, sy0, sx1, sy1 = self._rect_on_screen(zone.rect)
         outline = c["bad"] if self._has_need("zone", zone.id) else color
-        fill = c["panel_alt"] if zone.under_construction else theme.blend(color, c["land"], 0.55)
+        development_color = theme.blend(
+            color, "#000000", min(max(zone.development_level - 1, 0) * 0.12, 0.36))
+        fill = (
+            c["panel_alt"] if zone.under_construction
+            else theme.blend(development_color, c["land"], 0.55)
+        )
         # Outline drawn 1 pixel inside the zone's edge so it stays fully visible.
-        self.canvas.create_rectangle(sx0 + 1, sy0 + 1, sx1 - 1, sy1 - 1,
-                                     fill=fill, outline=outline, width=2, tags="map")
+        zone_tag = f"zone_{zone.id}"
+        self.canvas.create_rectangle(
+            sx0 + 1, sy0 + 1, sx1 - 1, sy1 - 1,
+            fill=fill, outline=outline, width=2, tags=("map", zone_tag))
         # Initial (R, C, I, P) in the zone's outline color, sized to the zone.
         smaller_side = min(sx1 - sx0, sy1 - sy0)
         if smaller_side >= INITIAL_MIN_PX:
             size_px = int(max(9, min(INITIAL_MAX_PX, smaller_side * 0.45)))
             self.canvas.create_text((sx0 + sx1) / 2, (sy0 + sy1) / 2, text=ZONE_INITIALS[zone.kind],
                                     fill=color, font=theme.font(-size_px, "bold"), tags="map")
+        if smaller_side >= 14:
+            self._draw_development_icon(zone, (sx0, sy0, sx1, sy1), color)
         if zone.under_construction:
             self.canvas.create_text(
                 (sx0 + sx1) / 2, (sy0 + sy1) / 2 + 12,
                 text=f"Building · {units.months(zone.months_remaining)}",
                 fill=c["text"], font=theme.font(9, "bold"), tags="map",
+            )
+
+    def _draw_development_icon(self, zone, screen_rect, color):
+        sx0, sy0, sx1, sy1 = screen_rect
+        width, height = sx1 - sx0, sy1 - sy0
+        count = max(1, min(zone.development_level, 4))
+        icon_width = min(16, width * 0.3)
+        icon_height = min(12, height * 0.3)
+        gap = min(1, icon_width / (count * 2))
+        bar_width = (icon_width - gap * (count - 1)) / count
+        left = sx1 - icon_width - 3
+        base = sy0 + 3 + icon_height
+        for index in range(count):
+            bar_height = icon_height * (index + 1) / count
+            x0 = left + index * (bar_width + gap)
+            self.canvas.create_rectangle(
+                x0, base - bar_height, x0 + bar_width, base,
+                fill=color, outline=color,
+                tags=("map", "development_icon", f"development_icon_{zone.id}"),
             )
 
     def _draw_road_surface(self, road):

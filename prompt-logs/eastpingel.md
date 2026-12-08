@@ -46,3 +46,10 @@
 
 **Summary of response:** Pulled the latest changes from `origin/main` to `49f90f5` and ran the automated test suite (127 tests passed). The phase review found Phase 6 incomplete, Phase 7 not implemented, and Phase 8 still needing polish and final validation.
 **Files changed:** `prompt-logs/eastpingel.md`
+
+## 2026-12-07 21:24 (local time)
+**Prompt:**
+> implement phase 6
+
+**Summary of response:** Implemented population-tier development caps, monthly zone growth and decline based on road access, utility service, and nearby infrastructure condition, plus 2D development shading and building-level icons. Growth state is saved compatibly with older saves; the full suite passes (139 tests).
+**Files changed:** `game/citymap.py`, `game/growth.py`, `game/sim.py`, `ui/map_2d.py`, `tests/test_growth.py`, `tests/test_map_view.py`, `tests/test_saves.py`, `prompt-logs/eastpingel.md`

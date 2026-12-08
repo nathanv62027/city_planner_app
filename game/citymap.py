@@ -66,6 +66,9 @@ class Zone:
     power_served: bool = True
     under_construction: bool = False
     months_remaining: int = 0
+    development_level: int = 1
+    growth_months: int = 0
+    neglect_months: int = 0
 
     @property
     def rect(self):

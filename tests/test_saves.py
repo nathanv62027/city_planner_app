@@ -38,6 +38,39 @@ class SaveGameTests(unittest.TestCase):
             self.assertTrue(loaded.infrastructure[-1].in_disrepair)
             self.assertEqual(latest_save_slot(tmp), "slot1")
 
+    def test_round_trip_preserves_zone_development_progress(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state = new_game(population=300_000)
+            zone = state.city_map.zones[0]
+            zone.development_level = 3
+            zone.growth_months = 4
+            zone.neglect_months = 2
+
+            save_game(state, "slot1", tmp)
+            loaded = load_game("slot1", tmp)
+            loaded_zone = loaded.city_map.zones[0]
+
+            self.assertEqual(loaded_zone.development_level, 3)
+            self.assertEqual(loaded_zone.growth_months, 4)
+            self.assertEqual(loaded_zone.neglect_months, 2)
+
+    def test_older_saves_default_zone_development_fields(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state = new_game()
+            save_path = save_game(state, "slot1", tmp)
+            payload = json.loads(save_path.read_text(encoding="utf-8"))
+            for zone in payload["state"]["city_map"]["zones"]:
+                zone.pop("development_level")
+                zone.pop("growth_months")
+                zone.pop("neglect_months")
+            save_path.write_text(json.dumps(payload), encoding="utf-8")
+
+            loaded = load_game("slot1", tmp)
+
+            self.assertTrue(all(zone.development_level == 1 for zone in loaded.city_map.zones))
+            self.assertTrue(all(zone.growth_months == 0 for zone in loaded.city_map.zones))
+            self.assertTrue(all(zone.neglect_months == 0 for zone in loaded.city_map.zones))
+
     def test_damaged_json_save_is_reported_as_unreadable(self):
         with tempfile.TemporaryDirectory() as tmp:
             save_path = Path(tmp) / "slot1.json"
