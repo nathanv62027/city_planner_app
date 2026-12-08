@@ -212,3 +212,10 @@
 
 **Summary of response:** Pulled teammates' new work: city growth with development levels, the 3D isometric view, residential capacity, tooltips, and unit formatting, plus spec and plan updates. All 187 unit tests pass. Launched the app with `python3 app.py` and it started without errors. Committed and pushed this log entry.
 **Files changed:** `prompt-logs/Xan-Cannon.md`
+
+## 2026-12-08 11:42 (local time)
+**Prompt:**
+> stop app and run the fast version
+
+**Summary of response:** Stopped the running app and relaunched it with `python3 app.py --fast` (1 month every 2 seconds); it started without errors. Committed and pushed this log entry.
+**Files changed:** `prompt-logs/Xan-Cannon.md`
