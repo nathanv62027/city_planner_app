@@ -181,6 +181,7 @@ class GameScreen(tk.Frame):
             return MapViewIso(
                 self.map_canvas, self.state.city_map,
                 on_need_select=self._select_need, camera=camera,
+                population=self.state.population,
             )
         return MapView2D(
             self.map_canvas, self.state.city_map, on_change=self.on_map_change,
@@ -577,6 +578,8 @@ class GameScreen(tk.Frame):
 
     def refresh_todos(self):
         needs = todo.generate_needs(self.state)
+        if isinstance(self.map_view, MapViewIso):
+            self.map_view.set_population(self.state.population, redraw=False)
         self.map_view.set_needs(needs)
         self._need_cards = {}
         for child in self.todo_items.winfo_children():

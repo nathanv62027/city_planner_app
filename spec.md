@@ -81,7 +81,7 @@ The map can be shown in 2D or 3D. Both views show the same city and keep the sam
     - Completing a drawing opens a project proposal with available construction choices, cost, duration, and Build/Cancel. The project cannot be started if its cost exceeds the remaining budget.
     - Finished assets age monthly. Assets past their lifetime are marked in disrepair and get a repair task with a matching map pin. Selecting a task or pin highlights and centers its asset.
     - The top of the map shows total road length (miles) and zoned land (acres).
-- 3D view (isometric 2.5D): the map is tilted and buildings are drawn as extruded blocks with shaded sides, like a modern dark-mode map app. This view shows city growth. Clicking a zone or building shows its information but does not edit it.
+- 3D view (isometric 2.5D): the map is tilted and buildings are drawn as extruded blocks with shaded sides, like a modern dark-mode map app. This view shows city growth. Residential buildings represent one home per 100 people, distributed among completed residential zones in proportion to their area, with a mix of one- and two-story houses. Clicking a zone or building shows its information but does not edit it.
 - Both views: a compass/north arrow in the top-right corner. Roads are plain (no center lines, no labels) and are drawn underneath zones so zone outlines are never covered.
 - Labels: each zone shows its initial (R = residential, C = commercial, I = industrial, P = park) in the same color as its outline. Selecting a zone or road shows a small card just above it with its full label: zone type and size in acres, or street name and length in miles.
 - Moving around works with a trackpad or a mouse:

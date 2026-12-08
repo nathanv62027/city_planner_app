@@ -129,11 +129,12 @@ Check:
 Validation cases: 1–12, 14.
 
 ## Phase 7: 3D isometric view
-Build: `map_iso.py` uses an isometric projection of the same grid. Each zone is drawn as buildings: extruded boxes with 3 shaded faces, height from development level (1 story → 20+ stories), drawn back to front so nearer buildings cover farther ones. A toggle button on the map and the V key switch views and keep the same zoom and center. Clicking in 3D opens an info popup only, with no editing. Settings "default map view" is applied.
+Build: `map_iso.py` uses an isometric projection of the same grid. Each zone is drawn as buildings: extruded boxes with 3 shaded faces, height from development level (1 story → 20+ stories), drawn back to front so nearer buildings cover farther ones. Residential buildings represent one home per 100 people, allocated across completed residential zones by area, and vary between 1- and 2-story houses. A toggle button on the map and the V key switch views and keep the same zoom and center. Clicking in 3D opens an info popup only, with no editing. Settings "default map view" is applied.
 Tests: `test_iso.py` covers grid↔screen projection round trip and draw-order sorting.
 Check:
 - [ ] Press V: the 3D view shows the same city at the same zoom and center. Press V again: back to 2D.
 - [ ] `--population 300000` with developed zones: skyscrapers show in commercial zones. `--population 1000`: only 1–2 small shops.
+- [ ] `--population 1000`: residential zones show 10 homes total, with a mix of 1- and 2-story houses.
 - [ ] Clicking in 3D shows info; dragging doesn't move zones.
 - [ ] Zoom and pan stay smooth with about 50 zones.
 Validation cases: 1–15.

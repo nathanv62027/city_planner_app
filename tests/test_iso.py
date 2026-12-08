@@ -9,7 +9,8 @@ from types import SimpleNamespace
 from game.citymap import CityMap
 from ui.map_iso import (
     MapViewIso, STORIES_BY_LEVEL, building_layout, building_positions,
-    iso_cell_to_screen, iso_screen_to_cell, zone_draw_order,
+    building_stories, iso_cell_to_screen, iso_screen_to_cell,
+    residential_building_counts, zone_draw_order,
 )
 
 
@@ -64,6 +65,32 @@ class IsoGeometryTests(unittest.TestCase):
         self.assertGreater(len(metropolis_buildings), len(small_city_buildings))
         self.assertEqual(STORIES_BY_LEVEL[4], 20)
 
+    def test_residential_buildings_match_population_and_zone_area(self):
+        city = CityMap()
+        large_zone = city.add_zone("residential", (10, 10, 6, 4))
+        small_zone = city.add_zone("residential", (20, 10, 3, 4))
+
+        counts = residential_building_counts(city.zones, 1_000)
+
+        self.assertEqual(sum(counts.values()), 10)
+        self.assertEqual(counts[large_zone.id], 7)
+        self.assertEqual(counts[small_zone.id], 3)
+        self.assertEqual(sum(residential_building_counts(city.zones, 99).values()), 0)
+        self.assertEqual(sum(residential_building_counts(city.zones, 100).values()), 1)
+        self.assertEqual(
+            sum(residential_building_counts(city.zones, 300_000).values()), 3_000)
+
+        large_zone.under_construction = True
+        completed_counts = residential_building_counts(city.zones, 1_000)
+        self.assertEqual(completed_counts, {small_zone.id: 10})
+
+    def test_residential_buildings_vary_between_one_and_two_stories(self):
+        zone = CityMap().add_zone("residential", (10, 10, 6, 4))
+
+        stories = {building_stories(zone, index) for index in range(10)}
+
+        self.assertEqual(stories, {1, 2})
+
 
 def event(x, y):
     return SimpleNamespace(x=x, y=y)
@@ -80,7 +107,7 @@ class IsoMapViewTests(unittest.TestCase):
         self.temp_dir = tempfile.TemporaryDirectory()
         self.app = App(
             self.root, saves_dir=Path(self.temp_dir.name),
-            options=parse_args(["--population", "300000"]),
+            options=parse_args(["--population", "1000"]),
         )
         self.app.settings["default_map_view"] = "3d"
         self.app.show_game()
@@ -103,6 +130,36 @@ class IsoMapViewTests(unittest.TestCase):
         zone_items = set(self.view.canvas.find_withtag(f"zone:{zone.id}"))
         building_items = set(self.view.canvas.find_withtag("building"))
         self.assertFalse(zone_items & building_items)
+
+    def test_population_changes_residential_building_count(self):
+        def residential_count():
+            return sum(
+                len(set(self.view.canvas.find_withtag(f"zone:{zone.id}"))
+                    & set(self.view.canvas.find_withtag("building"))) // 3
+                for zone in self.view.city.zones
+                if zone.kind == "residential"
+            )
+
+        self.assertEqual(residential_count(), 10)
+        self.app.state.population = 1_200
+        self.app.screen.refresh_todos()
+
+        self.assertEqual(self.view.population, 1_200)
+        self.assertEqual(residential_count(), 12)
+
+    def test_residential_label_stays_above_buildings(self):
+        zone = next(zone for zone in self.view.city.zones if zone.kind == "residential")
+        zone_items = self.view.canvas.find_withtag(f"zone:{zone.id}")
+        label = next(
+            item for item in zone_items
+            if self.view.canvas.type(item) == "text"
+            and self.view.canvas.itemcget(item, "text") == "R"
+        )
+        building_items = set(self.view.canvas.find_withtag("building"))
+        zone_buildings = building_items & set(zone_items)
+
+        self.assertTrue(zone_buildings)
+        self.assertGreater(label, max(zone_buildings))
 
     def test_redraw_renders_many_zones(self):
         zones = []

@@ -67,3 +67,10 @@
 
 **Summary of response:** Confirmed Phase 6 was already committed and pushed at `75be157`, so no Phase 6 changes needed updating; continued with the Phase 7 work and prepared it for validation, commit, and push.
 **Files changed:** `ui/map_iso.py`, `ui/game_screen.py`, `ui/map_2d.py`, `ui/settings_dialog.py`, `tests/test_iso.py`, `tests/test_game_screen.py`, `tests/test_smoke.py`, `prompt-logs/eastpingel.md`
+
+## 2026-12-07 21:50 (local time)
+**Prompt:**
+> right now residential zones show only 2 buildings when put into 3d view. I think it would be cool if residential zones reflected the population better, where for every 100 people there was a 3d building rather than just the default 2 buildings being represented in 3d view, and you can make them a mix of 1 unit high and 2 unit high buildings to represent variance in houses
+
+**Summary of response:** Updated the isometric view to represent one residential home per 100 people, distribute homes across completed residential zones by area, and alternate 1- and 2-story house heights. Added population-update, allocation, and label-layering tests; all 152 tests pass.
+**Files changed:** `ui/map_iso.py`, `ui/game_screen.py`, `tests/test_iso.py`, `spec.md`, `PLAN.md`, `prompt-logs/eastpingel.md`

@@ -14,6 +14,7 @@ from ui.widgets import FlatButton
 
 STORIES_BY_LEVEL = {1: 1, 2: 4, 3: 10, 4: 20}
 BUILDINGS_BY_LEVEL = {1: 2, 2: 4, 3: 6, 4: 9}
+RESIDENTS_PER_HOME = 100
 GRID_SPACING = 16
 CLICK_SLOP = 4
 
@@ -42,21 +43,50 @@ def zone_draw_order(zones):
     )
 
 
-def building_layout(zone):
-    """Return building count and grid dimensions for a developed zone."""
-    level = max(1, min(zone.development_level, 4))
-    count = min(zone.w * zone.h, BUILDINGS_BY_LEVEL[level])
-    if zone.kind == "commercial" and level == 1:
-        count = min(count, 2)
+def residential_building_counts(zones, population):
+    """Allocate one residential building per 100 people across completed zones."""
+    residential_zones = [
+        zone for zone in zones
+        if zone.kind == "residential" and not zone.under_construction
+    ]
+    total_buildings = max(0, population) // RESIDENTS_PER_HOME
+    total_area = sum(zone.w * zone.h for zone in residential_zones)
+    if not total_buildings or not total_area:
+        return {zone.id: 0 for zone in residential_zones}
 
-    columns = min(zone.w, max(1, math.ceil(math.sqrt(count * zone.w / zone.h))))
-    rows = min(zone.h, math.ceil(count / columns))
+    counts = {}
+    remainders = []
+    for zone in residential_zones:
+        count, remainder = divmod(
+            total_buildings * zone.w * zone.h, total_area)
+        counts[zone.id] = count
+        remainders.append((remainder, zone.id))
+
+    unassigned = total_buildings - sum(counts.values())
+    for _remainder, zone_id in sorted(
+            remainders, key=lambda item: (-item[0], item[1]))[:unassigned]:
+        counts[zone_id] += 1
+    return counts
+
+
+def building_layout(zone, building_count=None):
+    """Return a building count and aspect-preserving placement grid."""
+    if building_count is None:
+        level = max(1, min(zone.development_level, 4))
+        count = min(zone.w * zone.h, BUILDINGS_BY_LEVEL[level])
+        if zone.kind == "commercial" and level == 1:
+            count = min(count, 2)
+    else:
+        count = max(0, building_count)
+
+    columns = max(1, math.ceil(math.sqrt(count * zone.w / zone.h)))
+    rows = math.ceil(count / columns)
     return count, columns, rows
 
 
-def building_positions(zone):
-    """Return deterministic building centers, increasing density with development."""
-    count, columns, rows = building_layout(zone)
+def building_positions(zone, building_count=None):
+    """Return deterministic building centers inside a zone."""
+    count, columns, rows = building_layout(zone, building_count)
     positions = []
     for row in range(rows):
         for column in range(columns):
@@ -69,12 +99,21 @@ def building_positions(zone):
     return positions
 
 
+def building_stories(zone, index):
+    if zone.kind == "residential":
+        return 1 + (zone.id + index) % 2
+    level = max(1, min(zone.development_level, 4))
+    return STORIES_BY_LEVEL[level]
+
+
 class MapViewIso:
     """A read-only isometric map that shares the 2D map's camera state."""
 
-    def __init__(self, canvas, city_map, on_need_select=None, camera=None):
+    def __init__(self, canvas, city_map, on_need_select=None, camera=None,
+                 population=0):
         self.canvas = canvas
         self.city = city_map
+        self.population = max(0, population)
         self.on_need_select = on_need_select or (lambda _need: None)
         self.needs = []
         self.scale = camera["scale"] if camera is not None else DEFAULT_SCALE
@@ -177,6 +216,14 @@ class MapViewIso:
         self.needs = list(needs)
         self.redraw()
 
+    def set_population(self, population, redraw=True):
+        population = max(0, population)
+        if population == self.population:
+            return
+        self.population = population
+        if redraw:
+            self.redraw()
+
     def focus_need(self, need):
         self._selected_need_id = need.infrastructure_id
         if need.target_type == "road":
@@ -236,15 +283,33 @@ class MapViewIso:
         for zone in ordered_zones:
             self._draw_zone_ground(zone)
 
-        buildings = [
-            (x + y, zone.id, zone, x, y)
-            for zone in ordered_zones
-            if not zone.under_construction
-            for x, y in building_positions(zone)
-        ]
-        for _depth, _zone_id, zone, x, y in sorted(
-                buildings, key=lambda item: (item[0], item[1], item[3], item[4])):
-            self._draw_building(zone, x, y)
+        residential_counts = residential_building_counts(
+            ordered_zones, self.population)
+        buildings = []
+        for zone in ordered_zones:
+            if zone.under_construction:
+                continue
+            count = (
+                residential_counts.get(zone.id, 0)
+                if zone.kind == "residential"
+                else building_layout(zone)[0]
+            )
+            buildings.extend(
+                (x + y, zone.id, zone, x, y, count, index)
+                for index, (x, y) in enumerate(building_positions(zone, count))
+            )
+        for _depth, _zone_id, zone, x, y, count, index in sorted(
+                buildings,
+                key=lambda item: (item[0], item[1], item[3], item[4])):
+            self._draw_building(zone, x, y, count, index)
+
+        for zone in ordered_zones:
+            center = self.cell_to_screen(zone.x + zone.w / 2, zone.y + zone.h / 2)
+            self.canvas.create_text(
+                center[0], center[1] + 2, text=ZONE_INITIALS[zone.kind],
+                fill=c[zone.kind], font=theme.font(9, "bold"),
+                tags=("map", f"zone:{zone.id}"),
+            )
 
         if self.selected is not None:
             self._draw_selection()
@@ -280,10 +345,6 @@ class MapViewIso:
             tags=("map", f"zone:{zone.id}", "zone_ground"),
         )
         center = self.cell_to_screen(zone.x + zone.w / 2, zone.y + zone.h / 2)
-        self.canvas.create_text(
-            center[0], center[1] + 2, text=ZONE_INITIALS[zone.kind],
-            fill=color, font=theme.font(9, "bold"), tags=("map", f"zone:{zone.id}"),
-        )
         if zone.under_construction:
             self.canvas.create_text(
                 center[0], center[1] + 14,
@@ -292,11 +353,10 @@ class MapViewIso:
                 tags=("map", f"zone:{zone.id}"),
             )
 
-    def _draw_building(self, zone, x, y):
+    def _draw_building(self, zone, x, y, building_count, index):
         c = theme.COLORS
-        level = max(1, min(zone.development_level, 4))
-        stories = STORIES_BY_LEVEL[level]
-        _count, columns, rows = building_layout(zone)
+        stories = building_stories(zone, index)
+        _count, columns, rows = building_layout(zone, building_count)
         cell_width = zone.w / columns
         cell_height = zone.h / rows
         half_x = min(0.35, cell_width * 0.32)
@@ -349,9 +409,13 @@ class MapViewIso:
                 fill="", outline=c["accent"], width=3, tags=("map", "selection"),
             )
             level = max(1, min(self.selected.development_level, 4))
+            story_label = (
+                "1-2 stories" if self.selected.kind == "residential"
+                else f"{STORIES_BY_LEVEL[level]} stories"
+            )
             label = (
                 f"{ZONE_NAMES[self.selected.kind]} · {units.acres(self.selected.acres)}\n"
-                f"Development level {level} · {STORIES_BY_LEVEL[level]} stories"
+                f"Development level {level} · {story_label}"
             )
             anchor = self.cell_to_screen(
                 self.selected.x + self.selected.w / 2,
