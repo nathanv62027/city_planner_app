@@ -187,3 +187,21 @@
 
 **Summary of response:** Pulled (nothing new) and launched the app with `python3 app.py`; it opened to the title screen with no errors. Committed and pushed this log entry.
 **Files changed:** `prompt-logs/Xan-Cannon.md`
+
+## 2026-12-07 21:06 (local time)
+**Prompt:**
+> make a READ.me file at the top of the repository that describes the following:
+>
+> - What the app does and who it is for
+> - How to use it, with at least two screenshots
+> - How to run it: the GitHub Pages address, or the packages to install and the command to start it
+
+**Summary of response:** Created README.md at the repository root (the name GitHub shows on the repo's front page). It covers what the app does and who it's for, how to play (title screen, game screen, tools, map controls, trade-offs, pause/save menu), and how to run it (a desktop app, so no GitHub Pages address; it needs Python 3.10+ with Tkinter and no pip packages, started with `python3 app.py` on Mac or `python app.py` on Windows). Added two screenshots captured from the app's own window. All 127 unit tests pass. Left uncommitted for review.
+**Files changed:** `README.md` (new), `docs/screenshots/title-screen.png` (new), `docs/screenshots/game-screen.png` (new), `prompt-logs/Xan-Cannon.md`
+
+## 2026-12-07 21:15 (local time)
+**Prompt:**
+> commit
+
+**Summary of response:** Pulled (nothing new), reran the 127 unit tests (all pass), then committed and pushed the new README.md, its two screenshots, and these log entries.
+**Files changed:** `prompt-logs/Xan-Cannon.md`
