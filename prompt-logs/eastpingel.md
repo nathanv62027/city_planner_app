@@ -12,6 +12,13 @@
 **Summary of response:** Implemented the selected soft housing-capacity model: residents above completed residential capacity create an actionable to-do item, and their share of the population lowers happiness by the same number of percentage points. Added capacity, simulation, task, and UI tests and updated the specification and validation checklist.
 **Files changed:** `PLAN.md`, `game/citymap.py`, `game/sim.py`, `game/state.py`, `game/todo.py`, `spec.md`, `tests/test_game_screen.py`, `tests/test_growth.py`, `tests/test_housing.py`, `tests/test_sim.py`, `ui/game_screen.py`, `prompt-logs/eastpingel.md`
 
+## 2026-12-07 22:37 (local time)
+**Prompt:**
+> Because of this, expanding an existing residential space should cost money per unit (per 2.5 acres as per the map grid) and shrinking residential space should also cost money but not as much
+
+**Summary of response:** Reviewed the resize and catalog logic: residential expansion already costs $40,000 per acre ($100,000 per 2.5-acre grid cell), while shrinking is currently free and instant. Asked the user to choose a lower per-cell shrinking fee before changing the cost behavior.
+**Files changed:** `prompt-logs/eastpingel.md`
+
 ## 2026-12-07 22:23 (local time)
 **Prompt:**
 > Cap population at 25 people per 2.5 acres (so 25 per every unit on the grid shown on the game map). This will make it so the user will have something to do soon when their game loads because the game already loads with 120 acres of residential space, which fits 1,200 people with this new rule. When residential space is too small add this to the to do list on the left and make it start affecting the happiness of the city by the percent of the population affected
