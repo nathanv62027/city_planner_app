@@ -5,6 +5,13 @@
 **Summary of response:** Pulled the latest changes from `origin/main` with a fast-forward update. The specification contains no validation cases to run.
 **Files changed:** `prompt-logs/eastpingel.md`
 
+## 2026-12-07 22:43 (local time)
+**Prompt:**
+> $25,000
+
+**Summary of response:** Implemented the selected $25,000 fee per 2.5-acre residential grid cell removed, with upfront confirmation and a budget check; shrinking remains immediate. Existing expansion remains $100,000 per added cell, and its proposal now states the per-cell price. Added pricing tests and updated the specification and plan.
+**Files changed:** `PLAN.md`, `game/catalog.py`, `prompt-logs/eastpingel.md`, `spec.md`, `tests/test_catalog.py`, `tests/test_game_screen.py`, `ui/game_screen.py`
+
 ## 2026-12-07 22:33 (local time)
 **Prompt:**
 > soft_capacity

@@ -26,6 +26,7 @@ ZONE_COST_PER_ACRE = {
     "industrial": 50_000,
     "park": 25_000,
 }
+RESIDENTIAL_SHRINK_COST_PER_CELL = 25_000
 
 
 @dataclass(frozen=True)
@@ -74,6 +75,10 @@ def zone_option(kind, acres):
         f"zone_{kind}", f"{ZONE_NAMES[kind]} zone", value, value, duration,
         LIFETIME_MONTHS["zone"], f"zone_{kind}",
     )
+
+
+def residential_shrink_cost(cells):
+    return _cost(RESIDENTIAL_SHRINK_COST_PER_CELL, cells)
 
 
 def initial_zone_assets(zone):

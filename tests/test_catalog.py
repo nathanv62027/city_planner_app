@@ -3,6 +3,7 @@
 import unittest
 
 from game import catalog
+from game.citymap import CELL_ACRES
 
 
 class CatalogTests(unittest.TestCase):
@@ -30,6 +31,14 @@ class CatalogTests(unittest.TestCase):
         option = catalog.zone_option("residential", 60)
         self.assertEqual(option.cost, 2_400_000)
         self.assertEqual(option.months, 13)
+
+    def test_residential_grid_cell_expansion_cost(self):
+        option = catalog.zone_option("residential", CELL_ACRES)
+        self.assertEqual(option.cost, 100_000)
+
+    def test_residential_shrink_cost_is_per_removed_grid_cell(self):
+        self.assertEqual(catalog.residential_shrink_cost(1), 25_000)
+        self.assertEqual(catalog.residential_shrink_cost(4), 100_000)
 
     def test_sixty_acre_costs_and_times_for_each_zone_type(self):
         estimates = {

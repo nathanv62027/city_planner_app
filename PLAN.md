@@ -1,7 +1,7 @@
 # Build Plan: City Planner (phased)
 
 ## Context
-spec.md defines a Python + Tkinter desktop sim with a pause/save menu, growth visuals, 2D/3D isometric map, budget/happiness/population formulas, and 20 validation cases. This plan builds the app in 8 phases. Each phase ends with steps the team can run to check it works before it is pushed.
+spec.md defines a Python + Tkinter desktop sim with a pause/save menu, growth visuals, 2D/3D isometric map, budget/happiness/population formulas, and 21 validation cases. This plan builds the app in 8 phases. Each phase ends with steps the team can run to check it works before it is pushed.
 
 Decisions made with the user:
 - Automated tests use Python's built-in `unittest` (nothing to install).
@@ -93,7 +93,7 @@ Build: `catalog.py` with real-world lifetimes from spec (asphalt road 15 years v
     | Park | about $25,000 per acre | about 3 months + 1 month per 10 acres |
 
   Example: a 60-acre residential zone costs about $2,400,000 and takes about 13 months (13 minutes of play at normal speed).
-- Moving or resizing a finished zone or road counts as new construction for the added part; bulldozing is free and instant.
+- Moving a finished zone or road remains free. Adding zone area is charged at the normal construction rate; shrinking a finished residential zone costs $25,000 per removed 2.5-acre grid cell and is immediate. Shrinking other zone types and bulldozing remain free and instant.
 - The starter town is already built.
 Tests: `test_catalog.py` (lifetimes, upkeep), `test_disrepair.py` (aging, doubled upkeep, happiness drop), and spending limit refused.
 Tests also: `test_construction.py` (cost and time formulas for each type and size, cost paid on Build, nothing charged on Cancel, project finishes after the right number of months, unfinished projects don't count).
@@ -147,8 +147,8 @@ Check:
 - [ ] Switch between light and dark themes in Settings; the choice is kept after restart.
 - [ ] Go through every screen: every number has a unit (case 16).
 - [ ] Play 20 minutes at normal speed: the city can grow without the budget running out right away.
-- [ ] Run all 20 validation cases on Mac AND on a Windows machine.
-Validation cases: 1–20.
+- [ ] Run all 21 validation cases on Mac AND on a Windows machine.
+Validation cases: 1–21.
 
 ---
 

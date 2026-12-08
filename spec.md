@@ -34,10 +34,10 @@ Players should be able to explain how infrastructure choices affect city growth,
     - New Budget = Budget + Monthly Income − Monthly Expenses − cost of projects started that month.
     - The user cannot start a project that costs more than the budget remaining. If the budget drops below $0, no new projects can start and happiness drops 5 percentage points each month until the budget is back above $0.
     - These dollar values are starting values to be tuned during playtesting.
-- Construction costs and times are estimates, paid when a project starts. The project is shown as under construction until its duration passes; unfinished projects do not count for road access or utility service. Building a new road or zone, or adding road length or zone area, is construction. Moving or shrinking a finished item is free. Bulldozing is free and instant.
+- Construction costs and times are estimates, paid when a project starts. The project is shown as under construction until its duration passes; unfinished projects do not count for road access or utility service. Building a new road or zone, or adding road length or zone area, is construction. Moving a finished item is free. Shrinking a finished residential zone is immediate and costs $25,000 per removed 2.5-acre grid cell; shrinking other zone types is free. Bulldozing is free and instant.
     - Asphalt road: about $3,000,000 per mile; about 2 months plus 6 months per mile; 15-year lifetime.
     - Concrete road: about $5,000,000 per mile; about 3 months plus 8 months per mile; 30-year lifetime. Requires 2 public works staff members.
-    - Residential zone: about $40,000 per acre; 4 months plus 1 month per 7 acres.
+    - Residential zone: about $40,000 per acre ($100,000 per 2.5-acre grid cell added); 4 months plus 1 month per 7 acres.
     - Commercial zone: about $60,000 per acre; 6 months plus 1 month per 5 acres.
     - Industrial zone: about $50,000 per acre; 6 months plus 1 month per 6 acres.
     - Park: about $25,000 per acre; 3 months plus 1 month per 10 acres.
@@ -166,6 +166,7 @@ Rerun these after every change.
 18. Construction: a 60-acre residential zone costs about $2,400,000 and takes about 13 months; Cancel charges nothing, Build pays up front, and the zone completes after 13 months. An over-budget project cannot start.
 19. Infrastructure: a 15-year asphalt road enters disrepair after 180 months, doubles upkeep, lowers happiness, and creates a repair task with a matching map pin. Hiring 2 staff members unlocks concrete road work; staff salaries add $7,000 per staff member per month.
 20. Residential capacity: the starter city has 48 residential cells and supports 1,200 people. With a population of 1,500, the to-do list reports 300 people (20% of the population) over capacity and happiness is reduced by 20 percentage points. The task's action selects the Residential tool; completed residential construction raises capacity and updates the shortfall.
+21. Residential resizing costs: expanding a finished residential zone by 1 grid cell (2.5 acres) costs $100,000 through the construction proposal. Shrinking it by 1 grid cell costs $25,000 upfront and happens immediately; canceling or lacking the budget leaves the zone and budget unchanged.
 
 ## TEAM WORKFLOW:
 - Nathan created the folders and the repository, worked on the purpose/out of scope/user portions of spec.md.

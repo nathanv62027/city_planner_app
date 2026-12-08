@@ -536,14 +536,27 @@ class GameScreen(tk.Frame):
             if target_type == "zone":
                 kind = metadata["zone_kind"]
                 old_rect = metadata["old_geometry"]
+                old_area_cells = old_rect[2] * old_rect[3]
+                new_area_cells = rect[2] * rect[3]
                 additional_acres = max(
-                    0, (rect[2] * rect[3] - old_rect[2] * old_rect[3]) * CELL_ACRES)
+                    0, (new_area_cells - old_area_cells) * CELL_ACRES)
                 if additional_acres == 0:
+                    removed_cells = old_area_cells - new_area_cells
+                    if kind == "residential" and removed_cells > 0:
+                        return self._shrink_residential_zone(removed_cells, apply)
                     return bool(apply())
                 options = [catalog.zone_option(kind, additional_acres)]
                 geometry = list(rect)
                 x, y = rect[0] + rect[2] // 2, rect[1] + rect[3] // 2
-                prompt = f"Expand this {kind} zone by {units.acres(additional_acres)}?"
+                if kind == "residential":
+                    cell_cost = catalog.ZONE_COST_PER_ACRE[kind] * CELL_ACRES
+                    prompt = (
+                        f"Expand this residential zone by {units.acres(additional_acres)}? "
+                        f"Added area costs {units.money(cell_cost)} per grid cell "
+                        f"({units.acres(CELL_ACRES)} each)."
+                    )
+                else:
+                    prompt = f"Expand this {kind} zone by {units.acres(additional_acres)}?"
             else:
                 ends = metadata["ends"]
                 old_ends = metadata["old_geometry"]
@@ -578,6 +591,32 @@ class GameScreen(tk.Frame):
             messagebox.showwarning(
                 "Project not started", "The project could not be funded.", parent=self)
             return False
+        return True
+
+    def _shrink_residential_zone(self, cells, apply):
+        cost = catalog.residential_shrink_cost(cells)
+        area = units.acres(cells * CELL_ACRES)
+        cell_count = units.count(cells, "grid cell", "grid cells")
+        if self.state.budget < 0 or self.state.budget < cost:
+            messagebox.showwarning(
+                "Project not started",
+                f"Shrinking by {area} costs {units.money(cost)}; "
+                f"available budget: {units.money(self.state.budget)}.",
+                parent=self,
+            )
+            return False
+        if not messagebox.askyesno(
+                "Shrink residential zone",
+                f"Shrink by {area} ({cell_count}) for {units.money(cost)}? "
+                f"The fee is {units.money(catalog.RESIDENTIAL_SHRINK_COST_PER_CELL)} "
+                f"per grid cell ({units.acres(CELL_ACRES)} each). "
+                "This change is immediate.",
+                parent=self,
+        ):
+            return False
+        if not apply():
+            return False
+        self.state.budget -= cost
         return True
 
     def refresh_todos(self):

@@ -145,6 +145,106 @@ class GameScreenTests(unittest.TestCase):
         self.assertEqual(self.screen.map_view_mode, "2d")
         self.assertEqual(self.screen.map_view.tool, "residential")
 
+    def test_residential_shrink_charges_upfront_per_removed_cell(self):
+        state = self.app.state
+        zone = state.city_map.add_zone("residential", (50, 50, 2, 2))
+        old_rect = zone.rect
+        new_rect = (old_rect[0], old_rect[1], 3, 1)
+        budget_before = state.budget
+        metadata = {
+            "target_type": "zone",
+            "target_id": zone.id,
+            "zone_kind": zone.kind,
+            "old_geometry": old_rect,
+        }
+
+        with patch("ui.game_screen.messagebox.askyesno", return_value=True) as confirm:
+            result = self.screen._on_map_project(
+                "resize_zone", new_rect,
+                lambda: state.city_map.resize_zone(zone, new_rect), metadata,
+            )
+
+        self.assertTrue(result)
+        self.assertEqual(zone.rect, new_rect)
+        self.assertEqual(state.budget, budget_before - 25_000)
+        self.assertIn("$25,000", confirm.call_args[0][1])
+        self.assertIn("1 grid cell", confirm.call_args[0][1])
+
+    def test_residential_expansion_proposal_prices_each_added_cell(self):
+        state = self.app.state
+        zone = next(zone for zone in state.city_map.zones
+                    if zone.kind == "residential")
+        old_rect = zone.rect
+        new_rect = (old_rect[0], old_rect[1], old_rect[2] - 1, old_rect[3] + 1)
+        metadata = {
+            "target_type": "zone",
+            "target_id": zone.id,
+            "zone_kind": zone.kind,
+            "old_geometry": old_rect,
+        }
+
+        with patch.object(self.screen, "select_project", return_value=None) as proposal:
+            result = self.screen._on_map_project(
+                "resize_zone", new_rect,
+                lambda: state.city_map.resize_zone(zone, new_rect), metadata,
+            )
+
+        self.assertFalse(result)
+        self.assertEqual(proposal.call_args[0][2][0].cost, 100_000)
+        self.assertIn("$100,000 per grid cell", proposal.call_args[0][1])
+        self.assertIn("2.5 acres each", proposal.call_args[0][1])
+
+    def test_cancelled_residential_shrink_leaves_zone_and_budget_unchanged(self):
+        state = self.app.state
+        zone = next(zone for zone in state.city_map.zones
+                    if zone.kind == "residential")
+        old_rect = zone.rect
+        new_rect = (old_rect[0], old_rect[1], old_rect[2] - 1, old_rect[3])
+        budget_before = state.budget
+        metadata = {
+            "target_type": "zone",
+            "target_id": zone.id,
+            "zone_kind": zone.kind,
+            "old_geometry": old_rect,
+        }
+
+        with patch("ui.game_screen.messagebox.askyesno", return_value=False):
+            result = self.screen._on_map_project(
+                "resize_zone", new_rect,
+                lambda: state.city_map.resize_zone(zone, new_rect), metadata,
+            )
+
+        self.assertFalse(result)
+        self.assertEqual(zone.rect, old_rect)
+        self.assertEqual(state.budget, budget_before)
+
+    def test_unaffordable_residential_shrink_is_rejected(self):
+        state = self.app.state
+        zone = next(zone for zone in state.city_map.zones
+                    if zone.kind == "residential")
+        old_rect = zone.rect
+        new_rect = (old_rect[0], old_rect[1], old_rect[2] - 1, old_rect[3])
+        state.budget = 99_999
+        metadata = {
+            "target_type": "zone",
+            "target_id": zone.id,
+            "zone_kind": zone.kind,
+            "old_geometry": old_rect,
+        }
+
+        with patch("ui.game_screen.messagebox.askyesno") as confirm, \
+                patch("ui.game_screen.messagebox.showwarning") as warning:
+            result = self.screen._on_map_project(
+                "resize_zone", new_rect,
+                lambda: state.city_map.resize_zone(zone, new_rect), metadata,
+            )
+
+        self.assertFalse(result)
+        self.assertEqual(zone.rect, old_rect)
+        self.assertEqual(state.budget, 99_999)
+        confirm.assert_not_called()
+        warning.assert_called_once()
+
     def test_staff_actions_update_stats_and_salary(self):
         self.screen.hire_staff()
         self.assertEqual(self.screen.stat_values["staff"]["text"], "1 staff member")
