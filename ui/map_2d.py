@@ -62,14 +62,37 @@ TOOLS = [
 TOOL_CURSORS = {"select": "arrow", "road": "crosshair", "bulldoze": "X_cursor"}
 
 
+def added_rectangles(old_rect, new_rect):
+    """Return the parts of a resized rectangle not covered by its old footprint."""
+    old_x, old_y, old_w, old_h = old_rect
+    new_x, new_y, new_w, new_h = new_rect
+    x0, y0 = max(old_x, new_x), max(old_y, new_y)
+    x1 = min(old_x + old_w, new_x + new_w)
+    y1 = min(old_y + old_h, new_y + new_h)
+    if x0 >= x1 or y0 >= y1:
+        return [new_rect]
+
+    additions = []
+    if new_y < y0:
+        additions.append((new_x, new_y, new_w, y0 - new_y))
+    if y1 < new_y + new_h:
+        additions.append((new_x, y1, new_w, new_y + new_h - y1))
+    if new_x < x0:
+        additions.append((new_x, y0, x0 - new_x, y1 - y0))
+    if x1 < new_x + new_w:
+        additions.append((x1, y0, new_x + new_w - x1, y1 - y0))
+    return additions
+
+
 class MapView2D:
     def __init__(self, canvas, city_map, on_change=None, on_project=None, on_need_select=None,
-                 camera=None):
+                 camera=None, projects_provider=None):
         self.canvas = canvas
         self.city = city_map
         self.on_change = on_change or (lambda: None)
         self.on_project = on_project
         self.on_need_select = on_need_select or (lambda _need: None)
+        self.projects_provider = projects_provider or (lambda: ())
         self.needs = []
         self.scale = camera["scale"] if camera is not None else DEFAULT_SCALE
         self.origin_x = 0.0   # screen x of the map's top-left corner (pixels)
@@ -278,8 +301,13 @@ class MapView2D:
         outline = c["bad"] if self._has_need("zone", zone.id) else color
         development_color = theme.blend(
             color, "#000000", min(max(zone.development_level - 1, 0) * 0.12, 0.36))
+        extension = next((
+            project for project in self.projects_provider()
+            if project.target_type == "zone" and project.target_id == zone.id
+            and project.is_extension and project.geometry is not None
+        ), None)
         fill = (
-            c["panel_alt"] if zone.under_construction
+            c["panel_alt"] if zone.under_construction and extension is None
             else theme.blend(development_color, c["land"], 0.55)
         )
         # Outline drawn 1 pixel inside the zone's edge so it stays fully visible.
@@ -287,6 +315,8 @@ class MapView2D:
         self.canvas.create_rectangle(
             sx0 + 1, sy0 + 1, sx1 - 1, sy1 - 1,
             fill=fill, outline=outline, width=2, tags=("map", zone_tag))
+        if extension is not None:
+            self._draw_zone_extension(zone, extension)
         # Initial (R, C, I, P) in the zone's outline color, sized to the zone.
         smaller_side = min(sx1 - sx0, sy1 - sy0)
         if smaller_side >= INITIAL_MIN_PX:
@@ -295,12 +325,32 @@ class MapView2D:
                                     fill=color, font=theme.font(-size_px, "bold"), tags="map")
         if smaller_side >= 14:
             self._draw_development_icon(zone, (sx0, sy0, sx1, sy1), color)
-        if zone.under_construction:
+        if extension is not None:
+            self.canvas.create_text(
+                (sx0 + sx1) / 2, (sy0 + sy1) / 2 + 12,
+                text=f"Expanding · {units.months(extension.months_remaining)}",
+                fill=c["text"], font=theme.font(9, "bold"),
+                tags=("map", f"planned_extension_{zone.id}", "planned_extension_label"),
+            )
+        elif zone.under_construction:
             self.canvas.create_text(
                 (sx0 + sx1) / 2, (sy0 + sy1) / 2 + 12,
                 text=f"Building · {units.months(zone.months_remaining)}",
                 fill=c["text"], font=theme.font(9, "bold"), tags="map",
             )
+
+    def _draw_zone_extension(self, zone, project):
+        c = theme.COLORS
+        for rect in added_rectangles(zone.rect, project.geometry):
+            self.canvas.create_rectangle(
+                *self._rect_on_screen(rect), fill=c["accent"], stipple="gray25",
+                outline="", tags=("map", f"planned_extension_{zone.id}"),
+            )
+        self.canvas.create_rectangle(
+            *self._rect_on_screen(project.geometry), fill="",
+            outline=c["accent"], width=2, dash=(5, 3),
+            tags=("map", f"planned_extension_{zone.id}"),
+        )
 
     def _draw_development_icon(self, zone, screen_rect, color):
         sx0, sy0, sx1, sy1 = screen_rect

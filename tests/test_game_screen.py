@@ -7,6 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from game import catalog, construction
 from ui import theme
 
 
@@ -244,6 +245,37 @@ class GameScreenTests(unittest.TestCase):
         self.assertEqual(state.budget, 99_999)
         confirm.assert_not_called()
         warning.assert_called_once()
+
+    def test_expanding_zone_during_construction_reports_project_conflict(self):
+        state = self.app.state
+        zone = next(zone for zone in state.city_map.zones
+                    if zone.kind == "residential")
+        initial_build = catalog.zone_option(zone.kind, 2.5)
+        self.assertTrue(construction.start_project(
+            state, initial_build, "zone", zone.id, zone.x, zone.y))
+        old_rect = zone.rect
+        new_rect = (old_rect[0], old_rect[1], old_rect[2] + 1, old_rect[3])
+        metadata = {
+            "target_type": "zone",
+            "target_id": zone.id,
+            "zone_kind": zone.kind,
+            "old_geometry": old_rect,
+        }
+
+        with patch.object(self.screen, "select_project") as proposal, \
+                patch("ui.game_screen.messagebox.showwarning") as warning:
+            result = self.screen._on_map_project(
+                "resize_zone", new_rect,
+                lambda: state.city_map.resize_zone(zone, new_rect), metadata,
+            )
+
+        self.assertFalse(result)
+        self.assertEqual(zone.rect, old_rect)
+        self.assertEqual(state.budget, 25_000_000 - initial_build.cost)
+        proposal.assert_not_called()
+        warning.assert_called_once()
+        self.assertIn("already has a project under construction",
+                      warning.call_args.args[1])
 
     def test_staff_actions_update_stats_and_salary(self):
         self.screen.hire_staff()

@@ -32,7 +32,8 @@ def start_project(state, option, target_type, target_id, x, y, geometry=None,
     state.projects.append(project)
     target = _project_map_target(state, project)
     if target is not None:
-        target.under_construction = True
+        if not (project.target_type == "zone" and project.is_extension):
+            target.under_construction = True
         target.months_remaining = option.months
     return True
 

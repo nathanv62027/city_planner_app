@@ -146,9 +146,15 @@ class MapViewTests(unittest.TestCase):
         self.view._on_press(ev(*corner))
         self.view._on_motion(ev(*self.px(46 + O, 38 + O)))
         self.view._on_release(ev(*self.px(46 + O, 38 + O)))
-        self.assertTrue(zone.under_construction)
+        self.assertFalse(zone.under_construction)
         project = next(project for project in self.app.state.projects
                        if project.target_id == zone.id)
+        self.assertTrue(project.is_extension)
+        self.assertTrue(self.view.canvas.find_withtag(
+            f"planned_extension_{zone.id}"))
+        label = self.view.canvas.find_withtag("planned_extension_label")
+        self.assertTrue(label)
+        self.assertIn("Expanding", self.view.canvas.itemcget(label[-1], "text"))
         for _ in range(project.months_total):
             from game import sim
             sim.advance_month(self.app.state)

@@ -8,7 +8,7 @@ from game.citymap import ZONE_INITIALS, ZONE_NAMES, Road, Zone
 from ui import theme
 from ui.map_2d import (
     COMPASS_RADIUS, DEFAULT_SCALE, KEY_PAN_STEP, MARGIN, MAX_SCALE, MIN_SCALE,
-    TOUCHPAD_ZOOM_RATE, ZOOM_STEP, touchpad_deltas,
+    TOUCHPAD_ZOOM_RATE, ZOOM_STEP, added_rectangles, touchpad_deltas,
 )
 from ui.widgets import FlatButton
 
@@ -110,10 +110,11 @@ class MapViewIso:
     """A read-only isometric map that shares the 2D map's camera state."""
 
     def __init__(self, canvas, city_map, on_need_select=None, camera=None,
-                 population=0):
+                 population=0, projects_provider=None):
         self.canvas = canvas
         self.city = city_map
         self.population = max(0, population)
+        self.projects_provider = projects_provider or (lambda: ())
         self.on_need_select = on_need_select or (lambda _need: None)
         self.needs = []
         self.scale = camera["scale"] if camera is not None else DEFAULT_SCALE
@@ -310,6 +311,20 @@ class MapViewIso:
                 fill=c[zone.kind], font=theme.font(9, "bold"),
                 tags=("map", f"zone:{zone.id}"),
             )
+            extension = self._zone_extension_project(zone)
+            if extension is not None:
+                additions = added_rectangles(zone.rect, extension.geometry)
+                added_rect = max(additions, key=lambda rect: rect[2] * rect[3])
+                x, y, width, height = added_rect
+                expansion_center = self.cell_to_screen(
+                    x + width / 2, y + height / 2)
+                self.canvas.create_text(
+                    expansion_center[0], expansion_center[1],
+                    text=f"Expanding · {units.months(extension.months_remaining)}",
+                    fill=c["text"], font=theme.font(8, "bold"),
+                    tags=("map", f"zone:{zone.id}",
+                          f"planned_extension_{zone.id}", "planned_extension_label"),
+                )
 
         if self.selected is not None:
             self._draw_selection()
@@ -338,20 +353,61 @@ class MapViewIso:
         c = theme.COLORS
         points = self._zone_corners(zone)
         color = c[zone.kind]
-        fill = c["panel_alt"] if zone.under_construction else theme.blend(color, c["land"], 0.35)
+        extension = self._zone_extension_project(zone)
+        fill = (
+            c["panel_alt"] if zone.under_construction and extension is None
+            else theme.blend(color, c["land"], 0.35)
+        )
         self.canvas.create_polygon(
             *[coordinate for point in points for coordinate in point],
             fill=fill, outline=color, width=2,
             tags=("map", f"zone:{zone.id}", "zone_ground"),
         )
+        if extension is not None:
+            self._draw_zone_extension(zone, extension)
         center = self.cell_to_screen(zone.x + zone.w / 2, zone.y + zone.h / 2)
-        if zone.under_construction:
+        if zone.under_construction and extension is None:
             self.canvas.create_text(
                 center[0], center[1] + 14,
                 text=f"Building · {units.months(zone.months_remaining)}",
                 fill=c["text"], font=theme.font(8, "bold"),
                 tags=("map", f"zone:{zone.id}"),
             )
+
+    def _zone_extension_project(self, zone):
+        return next((
+            project for project in self.projects_provider()
+            if project.target_type == "zone" and project.target_id == zone.id
+            and project.is_extension and project.geometry is not None
+        ), None)
+
+    def _draw_zone_extension(self, zone, project):
+        c = theme.COLORS
+        for rect in added_rectangles(zone.rect, project.geometry):
+            x, y, width, height = rect
+            points = [
+                self.cell_to_screen(x, y),
+                self.cell_to_screen(x + width, y),
+                self.cell_to_screen(x + width, y + height),
+                self.cell_to_screen(x, y + height),
+            ]
+            self.canvas.create_polygon(
+                *[coordinate for point in points for coordinate in point],
+                fill=c["accent"], stipple="gray25", outline="",
+                tags=("map", f"zone:{zone.id}", f"planned_extension_{zone.id}"),
+            )
+        x, y, width, height = project.geometry
+        points = [
+            self.cell_to_screen(x, y),
+            self.cell_to_screen(x + width, y),
+            self.cell_to_screen(x + width, y + height),
+            self.cell_to_screen(x, y + height),
+        ]
+        self.canvas.create_polygon(
+            *[coordinate for point in points for coordinate in point],
+            fill="", outline=c["accent"], dash=(5, 3), width=2,
+            tags=("map", f"zone:{zone.id}", f"planned_extension_{zone.id}"),
+        )
 
     def _draw_building(self, zone, x, y, building_count, index):
         c = theme.COLORS

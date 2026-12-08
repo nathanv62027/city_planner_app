@@ -131,6 +131,31 @@ class IsoMapViewTests(unittest.TestCase):
         building_items = set(self.view.canvas.find_withtag("building"))
         self.assertFalse(zone_items & building_items)
 
+    def test_zone_extension_preview_keeps_existing_homes_visible(self):
+        from game import catalog, construction
+
+        zone = next(zone for zone in self.view.city.zones
+                    if zone.kind == "residential")
+        geometry = [zone.x, zone.y, zone.w + 1, zone.h]
+        option = catalog.zone_option(zone.kind, 2.5)
+        self.assertTrue(construction.start_project(
+            self.app.state, option, "zone", zone.id, zone.x, zone.y,
+            geometry=geometry, is_extension=True))
+
+        self.view.redraw()
+
+        zone_items = set(self.view.canvas.find_withtag(f"zone:{zone.id}"))
+        building_items = set(self.view.canvas.find_withtag("building"))
+        labels = self.view.canvas.find_withtag("planned_extension_label")
+        self.assertFalse(zone.under_construction)
+        self.assertTrue(zone_items & building_items)
+        self.assertTrue(self.view.canvas.find_withtag(
+            f"planned_extension_{zone.id}"))
+        self.assertTrue(labels)
+        self.assertIn("Expanding", self.view.canvas.itemcget(labels[-1], "text"))
+        self.assertEqual(
+            sum(residential_building_counts(self.view.city.zones, 1_000).values()), 20)
+
     def test_population_changes_residential_building_count(self):
         def residential_count():
             return sum(

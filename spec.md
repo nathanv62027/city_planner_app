@@ -35,6 +35,7 @@ Players should be able to explain how infrastructure choices affect city growth,
     - The user cannot start a project that costs more than the budget remaining. If the budget drops below $0, no new projects can start and happiness drops 5 percentage points each month until the budget is back above $0.
     - These dollar values are starting values to be tuned during playtesting.
 - Construction costs and times are estimates, paid when a project starts. The project is shown as under construction until its duration passes; unfinished projects do not count for road access or utility service. Building a new road or zone, or adding road length or zone area, is construction. Moving a finished item is free. Shrinking a finished residential zone is immediate and costs $25,000 per removed 2.5-acre grid cell; shrinking other zone types is free. Bulldozing is free and instant.
+    - During a zone expansion, the existing finished area remains in service. The proposed added area is visibly marked as under construction and counts for capacity only after completion. A zone or road cannot start another project while one of its projects is active; the game explains that construction must finish first.
     - Asphalt road: about $3,000,000 per mile; about 2 months plus 6 months per mile; 15-year lifetime.
     - Concrete road: about $5,000,000 per mile; about 3 months plus 8 months per mile; 30-year lifetime. Requires 2 public works staff members.
     - Residential zone: about $40,000 per acre ($100,000 per 2.5-acre grid cell added); 4 months plus 1 month per 7 acres.
@@ -81,6 +82,7 @@ The map can be shown in 2D or 3D. Both views show the same city and keep the sam
     - Bulldoze, or the Delete key on a selected item, removes a zone or road.
     - While drawing, an outline shows where the zone or road will go (blue if it fits, red if it doesn't) with its size in acres or length in miles.
     - Completing a drawing opens a project proposal with available construction choices, cost, duration, and Build/Cancel. The project cannot be started if its cost exceeds the remaining budget.
+    - During a zone expansion, the completed footprint remains visible and the added footprint is shown as a planned construction area until the project completes.
     - Finished assets age monthly. Assets past their lifetime are marked in disrepair and get a repair task with a matching map pin. Selecting a task or pin highlights and centers its asset.
     - The top of the map shows total road length (miles) and zoned land (acres).
 - 3D view (isometric 2.5D): the map is tilted and buildings are drawn as extruded blocks with shaded sides, like a modern dark-mode map app. This view shows city growth. Residential buildings represent one home per 50 people, distributed among completed residential zones in proportion to their area, with a mix of one- and two-story houses. Clicking a zone or building shows its information but does not edit it.
@@ -167,6 +169,7 @@ Rerun these after every change.
 19. Infrastructure: a 15-year asphalt road enters disrepair after 180 months, doubles upkeep, lowers happiness, and creates a repair task with a matching map pin. Hiring 2 staff members unlocks concrete road work; staff salaries add $7,000 per staff member per month.
 20. Residential capacity: the starter city has 48 residential cells and supports 1,200 people. With a population of 1,500, the to-do list reports 300 people (20% of the population) over capacity and happiness is reduced by 20 percentage points. The task's action selects the Residential tool; completed residential construction raises capacity and updates the shortfall.
 21. Residential resizing costs: expanding a finished residential zone by 1 grid cell (2.5 acres) costs $100,000 through the construction proposal. Shrinking it by 1 grid cell costs $25,000 upfront and happens immediately; canceling or lacking the budget leaves the zone and budget unchanged.
+22. Zone expansion construction: expanding a completed zone keeps its existing footprint in service while the proposed added footprint is visible in both map views. A second project on that zone is blocked with an active-construction message until the first project completes; then the expanded area is applied.
 
 ## TEAM WORKFLOW:
 - Nathan created the folders and the repository, worked on the purpose/out of scope/user portions of spec.md.

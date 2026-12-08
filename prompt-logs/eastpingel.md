@@ -123,3 +123,17 @@
 
 **Summary of response:** Reviewed the project plan, specification, and implementation. The current model does not cap population by residential land area or provide separate single-family and multi-family zone types; the isometric view instead distributes one displayed home per 50 residents across completed residential zones by area.
 **Files changed:** `prompt-logs/eastpingel.md`
+
+## 2026-12-07 23:05 (local time)
+**Prompt:**
+> I ran into a problem, the game won't let me drop below the starter budget, says I have insufficient funds even tho I have $25,000,000 or something like that... fix it
+
+**Summary of response:** Investigated the misleading insufficient-funds warning. The failure occurred because a zone already had active construction, not because its budget was too low; fixed the warning and made zone expansions show their planned footprint while leaving completed areas in service.
+**Files changed:** `game/construction.py`, `ui/game_screen.py`, `ui/map_2d.py`, `ui/map_iso.py`, `tests/test_construction.py`, `tests/test_game_screen.py`, `tests/test_map_view.py`, `tests/test_iso.py`, `spec.md`, `PLAN.md`, `prompt-logs/eastpingel.md`
+
+## 2026-12-07 23:05 (local time)
+**Prompt:**
+> Nevermind I think it might be a problem actually with when something is being built. While I had a residential space being built it said insufficient funds when I tried expanding it. When it finished building I was then able to expand it but when I expanded it it went back into being built mode and didn't show the would be expanded area for after it finished building
+
+**Summary of response:** Confirmed that an active project blocked a second project on the same zone and that expansion geometry was not rendered before completion. Kept the existing no-concurrent-project rule but made its message accurate; expansions now preserve the existing zone and display the added area under construction in both map views.
+**Files changed:** `game/construction.py`, `ui/game_screen.py`, `ui/map_2d.py`, `ui/map_iso.py`, `tests/test_construction.py`, `tests/test_game_screen.py`, `tests/test_map_view.py`, `tests/test_iso.py`, `spec.md`, `PLAN.md`, `prompt-logs/eastpingel.md`

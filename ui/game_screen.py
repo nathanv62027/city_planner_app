@@ -187,11 +187,12 @@ class GameScreen(tk.Frame):
                 self.map_canvas, self.state.city_map,
                 on_need_select=self._select_need, camera=camera,
                 population=self.state.population,
+                projects_provider=lambda: self.state.projects,
             )
         return MapView2D(
             self.map_canvas, self.state.city_map, on_change=self.on_map_change,
             on_project=self._on_map_project, on_need_select=self._select_need,
-            camera=camera,
+            camera=camera, projects_provider=lambda: self.state.projects,
         )
 
     def toggle_map_view(self):
@@ -569,6 +570,19 @@ class GameScreen(tk.Frame):
                 geometry = list(ends)
                 x, y = (ends[0] + ends[2]) // 2, (ends[1] + ends[3]) // 2
                 prompt = f"Extend this road by {units.miles(additional_miles)}?"
+            if any(
+                    project.target_type == target_type
+                    and project.target_id == target_id
+                    for project in self.state.projects):
+                target_label = (
+                    f"{metadata['zone_kind']} zone" if target_type == "zone" else "road")
+                messagebox.showwarning(
+                    "Construction in progress",
+                    f"This {target_label} already has a project under construction. "
+                    "Let it finish before starting another project.",
+                    parent=self,
+                )
+                return False
             is_extension = True
 
         option = self.select_project("Project proposal", prompt, options)
