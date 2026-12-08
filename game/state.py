@@ -8,8 +8,7 @@ to JSON.
 import random
 from dataclasses import dataclass, field
 
-from game import catalog
-from game import sim
+from game import catalog, sim, units
 from game.citymap import CityMap, starter_map
 
 # Starting values from spec.md
@@ -84,7 +83,7 @@ class GameState:
 
 def format_date(month_index):
     year = month_index // 12 + 1
-    return f"{MONTH_NAMES[month_index % 12]}, Year {year}"
+    return f"{MONTH_NAMES[month_index % 12]}, {units.year(year)}"
 
 
 def new_game(rng=None, population=None, budget=None):

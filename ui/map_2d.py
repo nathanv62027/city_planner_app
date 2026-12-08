@@ -29,6 +29,7 @@ from game import units
 from game.citymap import (CELL_ACRES, CELL_MILES, ZONE_INITIALS, ZONE_KINDS, ZONE_NAMES, Road, Zone,
                           normalize_rect, straight_segment)
 from ui import theme
+from ui.tooltips import bind_term_tooltip
 from ui.widgets import FlatButton
 
 DEFAULT_SCALE = 16      # pixels per cell when the map opens
@@ -126,6 +127,7 @@ class MapView2D:
                                 primary=(name == self.tool), size=11, width=10)
             button.configure(padx=6, pady=5)
             button.pack(fill="x", pady=2)
+            bind_term_tooltip(button, label)
             self.tool_buttons[name] = button
         bar.place(x=MARGIN, rely=1.0, y=-MARGIN, anchor="sw")
         self.toolbar = bar

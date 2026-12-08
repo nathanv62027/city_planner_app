@@ -141,14 +141,14 @@ Validation cases: 1–15.
 
 ## Phase 8: Polish, tooltips, balance, final validation
 Build: `tooltips.py` adds plain-English hover tips for civil terms. Finish the light theme. Visual pass to match spec VISUAL STYLE (rounded panels, spacing, one blue accent). Check every on-screen number goes through `units.py`. Balance pass on starting dollar values (spec says to tune them in playtesting); any value changes go back into spec.md.
-Tests: `test_units.py` covers every formatter adding its unit label.
+Tests: `test_units.py` covers every formatter adding its unit label; `test_tooltips.py` covers glossary matching and hover display.
 Check:
 - [ ] Hover over "storm sewer" and other terms: a tooltip appears.
 - [ ] Switch between light and dark themes in Settings; the choice is kept after restart.
 - [ ] Go through every screen: every number has a unit (case 16).
 - [ ] Play 20 minutes at normal speed: the city can grow without the budget running out right away.
-- [ ] Run all 16 validation cases on Mac AND on a Windows machine.
-Validation cases: 1–16.
+- [ ] Run all 19 validation cases on Mac AND on a Windows machine.
+Validation cases: 1–19.
 
 ---
 

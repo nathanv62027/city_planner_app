@@ -415,7 +415,7 @@ class MapViewIso:
             )
             label = (
                 f"{ZONE_NAMES[self.selected.kind]} · {units.acres(self.selected.acres)}\n"
-                f"Development level {level} · {story_label}"
+                f"{units.development_level(level)} · {story_label}"
             )
             anchor = self.cell_to_screen(
                 self.selected.x + self.selected.w / 2,

@@ -81,3 +81,10 @@
 
 **Summary of response:** Changed residential density to one home per 50 people and updated the specification, plan, and population-allocation tests. All 152 tests pass.
 **Files changed:** `ui/map_iso.py`, `tests/test_iso.py`, `spec.md`, `PLAN.md`, `prompt-logs/eastpingel.md`
+
+## 2026-12-07 22:08 (local time)
+**Prompt:**
+> finally implement phase 8
+
+**Summary of response:** Implemented Phase 8 glossary tooltips, rounded side panels, light-theme title contrast, centralized visible-number formatting, and a 20-month starter-city solvency test. All 171 automated tests pass; manual visual and macOS validation remain outstanding.
+**Files changed:** `PLAN.md`, `game/citymap.py`, `game/state.py`, `game/units.py`, `tests/test_game_screen.py`, `tests/test_sim.py`, `tests/test_smoke.py`, `tests/test_tooltips.py`, `tests/test_units.py`, `ui/game_screen.py`, `ui/map_2d.py`, `ui/map_iso.py`, `ui/project_dialog.py`, `ui/title_screen.py`, `ui/widgets.py`, `ui/tooltips.py`, `prompt-logs/eastpingel.md`

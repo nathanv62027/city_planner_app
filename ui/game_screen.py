@@ -23,7 +23,8 @@ from ui import theme
 from ui.map_2d import MapView2D
 from ui.map_iso import MapViewIso
 from ui.project_dialog import choose_project
-from ui.widgets import FlatButton
+from ui.tooltips import bind_term_tooltip
+from ui.widgets import FlatButton, RoundedPanel
 
 TOP_BAR_HEIGHT = 52     # pixels
 PREVIEW_MARGIN = 12     # pixels between a preview card and the map edge
@@ -116,23 +117,26 @@ class GameScreen(tk.Frame):
         # To-do list (left). The arrow collapses it toward the left edge.
         self.todo_panel, self.todo_collapse_button = self._panel(
             "City To-do List", ARROW_LEFT, self.collapse_todo, button_side="right")
-        self.todo_actions = tk.Frame(self.todo_panel, bg=theme.COLORS["panel"])
+        todo_content = self.todo_panel.content
+        self.todo_actions = tk.Frame(todo_content, bg=theme.COLORS["panel"])
         self.todo_actions.pack(fill="x", padx=theme.PAD, pady=(0, theme.PAD_SMALL))
         self.hire_staff_button = FlatButton(
             self.todo_actions, "Hire staff", command=self.hire_staff, primary=True, size=10)
         self.hire_staff_button.pack(side="left", expand=True, fill="x", padx=(0, 3))
+        bind_term_tooltip(self.hire_staff_button, "public works staff")
         self.fire_staff_button = FlatButton(
             self.todo_actions, "Fire staff", command=self.fire_staff, primary=False, size=10)
         self.fire_staff_button.pack(side="left", expand=True, fill="x", padx=(3, 0))
+        bind_term_tooltip(self.fire_staff_button, "public works staff")
         self.staff_summary = tk.Label(
-            self.todo_panel, text="", font=theme.font(10), bg=theme.COLORS["panel"],
+            todo_content, text="", font=theme.font(10), bg=theme.COLORS["panel"],
             fg=theme.COLORS["text_muted"], anchor="w",
         )
         self.staff_summary.pack(fill="x", padx=theme.PAD, pady=(0, theme.PAD_SMALL))
         self.todo_canvas = tk.Canvas(
-            self.todo_panel, bg=theme.COLORS["panel"], highlightthickness=0)
+            todo_content, bg=theme.COLORS["panel"], highlightthickness=0)
         self.todo_scrollbar = tk.Scrollbar(
-            self.todo_panel, orient="vertical", command=self.todo_canvas.yview)
+            todo_content, orient="vertical", command=self.todo_canvas.yview)
         self.todo_canvas.configure(yscrollcommand=self.todo_scrollbar.set)
         self.todo_scrollbar.pack(side="right", fill="y")
         self.todo_canvas.pack(side="left", fill="both", expand=True)
@@ -165,9 +169,10 @@ class GameScreen(tk.Frame):
         # Statistics (right). The arrow collapses it toward the right edge.
         self.stats_panel, self.stats_collapse_button = self._panel(
             "City Statistics", ARROW_RIGHT, self.collapse_stats, button_side="left")
+        stats_content = self.stats_panel.content
         self.stat_values = {}
         for key, label in STAT_ROWS:
-            row = tk.Frame(self.stats_panel, bg=c["panel_alt"])
+            row = tk.Frame(stats_content, bg=c["panel_alt"])
             row.pack(fill="x", padx=theme.PAD, pady=3)
             tk.Label(row, text=label, font=theme.font(11), bg=c["panel_alt"],
                      fg=c["text_muted"], anchor="w").pack(fill="x", padx=theme.PAD_SMALL, pady=(6, 0))
@@ -211,9 +216,8 @@ class GameScreen(tk.Frame):
     def _panel(self, title, arrow, command, button_side):
         """A side panel with a title and a collapse arrow button."""
         c = theme.COLORS
-        panel = tk.Frame(self.body, bg=c["panel"], highlightthickness=1,
-                         highlightbackground=c["border"])
-        header = tk.Frame(panel, bg=c["panel"])
+        panel = RoundedPanel(self.body, bg=c["panel"], border=c["border"])
+        header = tk.Frame(panel.content, bg=c["panel"])
         header.pack(fill="x", padx=theme.PAD, pady=(theme.PAD, theme.PAD_SMALL))
         button = FlatButton(header, arrow, command=command, primary=False, size=13)
         button.configure(padx=10, pady=2)
@@ -358,9 +362,9 @@ class GameScreen(tk.Frame):
         self.set_stat("income", units.money_per_month(income))
         self.set_stat("expenses", units.money_per_month(expenses))
         self.set_stat("tier", growth.city_tier(s.population))
-        self.set_stat("staff", f"{s.staff} {'staff member' if s.staff == 1 else 'staff members'}")
+        self.set_stat("staff", units.count(s.staff, "staff member", "staff members"))
         self.staff_summary.configure(
-            text=f"{s.staff} {'staff member' if s.staff == 1 else 'staff members'}"
+            text=f"{units.count(s.staff, 'staff member', 'staff members')}"
                  f"  •  {units.money(sim.STAFF_SALARY)} per staff member per month")
         self.fire_staff_button.set_enabled(s.staff > 0)
 
@@ -501,8 +505,8 @@ class GameScreen(tk.Frame):
     def set_todo_summary(self, main_task, task_count):
         """Update the to-do preview card with the most important task."""
         self.todo_preview_task.configure(text=main_task or "No tasks yet")
-        noun = "task" if task_count == 1 else "tasks"
-        self.todo_preview_count.configure(text=f"{task_count} {noun} waiting")
+        self.todo_preview_count.configure(
+            text=f"{units.count(task_count, 'task', 'tasks')} waiting")
 
     def select_project(self, title, prompt, options):
         return choose_project(
@@ -620,6 +624,7 @@ class GameScreen(tk.Frame):
         )
         label.pack(fill="x", padx=theme.PAD_SMALL, pady=(theme.PAD_SMALL, 4))
         label.bind("<Button-1>", lambda _event, item=need: self.map_view.focus_need(item))
+        bind_term_tooltip(label, need.title)
         action = FlatButton(
             card, "Review repair options", primary=False, size=10,
             command=lambda item=need: self._review_need(item),

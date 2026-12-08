@@ -24,6 +24,31 @@ def people(count):
     return f"{count:,} {'person' if count == 1 else 'people'}"
 
 
+def count(count, singular, plural):
+    """Format a count with its unit, e.g. 2 staff members or 1 task."""
+    count = round(count)
+    return f"{count:,} {singular if count == 1 else plural}"
+
+
+def year(year):
+    """Year 1"""
+    return f"Year {round(year):,}"
+
+
+def ordinal(number):
+    """1st, 2nd, 3rd, 4th, 11th, 21st ..."""
+    if 10 <= number % 100 <= 20:
+        suffix = "th"
+    else:
+        suffix = {1: "st", 2: "nd", 3: "rd"}.get(number % 10, "th")
+    return f"{number}{suffix}"
+
+
+def development_level(level):
+    """Development level 1"""
+    return f"Development level {round(level):,}"
+
+
 def percent(value):
     """100% (value is already 0-100). One decimal place only when needed."""
     rounded = round(value, 1)

@@ -4,6 +4,7 @@ import tempfile
 import tkinter as tk
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from ui import theme
@@ -25,6 +26,21 @@ class GameScreenTests(unittest.TestCase):
     def tearDown(self):
         self.root.destroy()
         self._tmp.cleanup()
+
+    def test_side_panels_use_rounded_surfaces(self):
+        from ui.widgets import RoundedPanel
+
+        self.root.update_idletasks()
+
+        for panel in (self.screen.todo_panel, self.screen.stats_panel):
+            with self.subTest(panel=panel):
+                self.assertIsInstance(panel, RoundedPanel)
+                panel._draw_surface(SimpleNamespace(width=300, height=400))
+                self.assertTrue(
+                    self.root.tk.getboolean(
+                        panel.canvas.itemcget(
+                            panel.canvas.find_withtag("rounded_panel")[0], "smooth")),
+                )
 
     def map_weight(self):
         return int(self.screen.body.columnconfigure(1)["weight"])
@@ -139,6 +155,27 @@ class TitleBackgroundTests(unittest.TestCase):
             app = App(self.root, saves_dir=Path(tmp))
             self.assertIsNotNone(app.screen._base_image)
             self.assertGreater(app.screen._base_image.width(), 1000)
+
+    def test_light_theme_persists_and_title_text_stays_readable(self):
+        from app import App
+        from game.saves import DEFAULT_SETTINGS, save_settings
+
+        with tempfile.TemporaryDirectory() as tmp:
+            settings = DEFAULT_SETTINGS.copy()
+            settings["theme"] = "light"
+            save_settings(settings, tmp)
+            app = App(self.root, saves_dir=Path(tmp))
+
+            self.assertEqual(app.settings["theme"], "light")
+            self.assertEqual(theme.COLORS, theme.LIGHT)
+            self.assertEqual(
+                app.screen.canvas.itemcget(app.screen._title_item, "fill"),
+                theme.DARK["text"],
+            )
+            self.assertEqual(
+                app.screen.canvas.itemcget(app.screen._subtitle_item, "fill"),
+                theme.DARK["text_muted"],
+            )
 
 
 

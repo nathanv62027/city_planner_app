@@ -4,6 +4,7 @@ import tkinter as tk
 
 from game import units
 from ui import theme
+from ui.tooltips import bind_term_tooltip
 from ui.widgets import FlatButton
 
 
@@ -44,10 +45,7 @@ def choose_project(parent, title, prompt, options, budget, staff):
         if budget < 0 or option.cost > budget:
             text = f"Requires {units.money(option.cost)}; budget available: {units.money(budget)}."
         elif staff < option.staff_required:
-            text = (
-                f"Requires {option.staff_required} "
-                f"{'staff member' if option.staff_required == 1 else 'staff members'}."
-            )
+            text = f"Requires {units.count(option.staff_required, 'staff member', 'staff members')}."
         else:
             text = ""
         status.configure(text=text)
@@ -61,8 +59,8 @@ def choose_project(parent, title, prompt, options, budget, staff):
         )
         if option.staff_required:
             details += (
-                f"  •  requires {option.staff_required} "
-                f"{'staff member' if option.staff_required == 1 else 'staff members'}"
+                f"  •  requires "
+                f"{units.count(option.staff_required, 'staff member', 'staff members')}"
             )
         row = tk.Radiobutton(
             window, text=details, variable=choice, value=option.key,
@@ -72,6 +70,7 @@ def choose_project(parent, title, prompt, options, budget, staff):
             font=theme.font(11),
         )
         row.pack(fill="x", padx=theme.PAD, pady=3)
+        bind_term_tooltip(row, details)
 
     actions.pack(fill="x", padx=theme.PAD, pady=theme.PAD)
 

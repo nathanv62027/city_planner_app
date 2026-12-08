@@ -14,6 +14,8 @@ Plain dataclasses, no tkinter, so it can be tested and saved to JSON.
 
 from dataclasses import dataclass, field
 
+from game import units
+
 CELL_FEET = 330                 # feet per cell side
 FEET_PER_MILE = 5_280
 SQUARE_FEET_PER_ACRE = 43_560
@@ -38,12 +40,7 @@ ZONE_NAMES = {
 
 
 def ordinal(n):
-    """1st, 2nd, 3rd, 4th, 11th, 21st ..."""
-    if 10 <= n % 100 <= 20:
-        suffix = "th"
-    else:
-        suffix = {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
-    return f"{n}{suffix}"
+    return units.ordinal(n)
 
 
 def rects_overlap(a, b):

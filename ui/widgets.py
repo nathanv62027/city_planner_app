@@ -9,6 +9,42 @@ import tkinter as tk
 from ui import theme
 
 
+class RoundedPanel(tk.Frame):
+    """A frame with a rounded canvas surface and an inset content frame."""
+
+    def __init__(self, parent, bg, border=None, radius=10, **kwargs):
+        surface = parent.cget("bg")
+        super().__init__(parent, bg=surface, **kwargs)
+        self.radius = radius
+        self._fill = bg
+        self._border = border or theme.COLORS["border"]
+        self.canvas = tk.Canvas(
+            self, bg=surface, bd=0, highlightthickness=0, takefocus=0)
+        self.canvas.place(x=0, y=0, relwidth=1, relheight=1)
+        self.content = tk.Frame(self, bg=bg)
+        self.content.place(
+            x=radius, y=radius, relwidth=1, width=-2 * radius,
+            relheight=1, height=-2 * radius,
+        )
+        self.bind("<Configure>", self._draw_surface, add="+")
+
+    def _draw_surface(self, event):
+        width, height = event.width, event.height
+        if width < 2 or height < 2:
+            return
+        radius = min(self.radius, width / 2, height / 2)
+        points = (
+            radius, 0, width - radius, 0, width, 0, width, radius,
+            width, height - radius, width, height, width - radius, height,
+            radius, height, 0, height, 0, height - radius, 0, radius, 0, 0,
+        )
+        self.canvas.delete("rounded_panel")
+        self.canvas.create_polygon(
+            *points, fill=self._fill, outline=self._border, width=1,
+            smooth=True, splinesteps=12, tags="rounded_panel",
+        )
+
+
 class FlatButton(tk.Label):
     """A flat button with hover and disabled states."""
 

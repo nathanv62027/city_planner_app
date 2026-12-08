@@ -37,10 +37,11 @@ class TitleScreen(tk.Frame):
             self._image_item = self.canvas.create_image(0, 0, image=self._base_image, anchor="n")
 
         self._title_item = self.canvas.create_text(
-            0, TITLE_Y, text="City Planner", font=theme.font(48, "bold"), fill=c["text"])
+            0, TITLE_Y, text="City Planner", font=theme.font(48, "bold"),
+            fill=theme.DARK["text"])
         self._subtitle_item = self.canvas.create_text(
             0, SUBTITLE_Y, text="Plan, build, and grow your city",
-            font=theme.font(16), fill=c["text_muted"])
+            font=theme.font(16), fill=theme.DARK["text_muted"])
 
         # Each button is its own canvas item, so the image shows in the gaps between them.
         self.new_button = FlatButton(self.canvas, "New City", command=app.show_game, width=16)

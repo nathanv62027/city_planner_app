@@ -69,6 +69,15 @@ class FormulaTests(unittest.TestCase):
 
 
 class AdvanceMonthTests(unittest.TestCase):
+    def test_starter_city_stays_solvent_while_population_grows_for_twenty_months(self):
+        state = new_game(population=100)
+
+        for _ in range(20):
+            sim.advance_month(state)
+
+        self.assertGreater(state.population, 100)
+        self.assertGreater(state.budget, 0)
+
     def test_budget_rises_150000(self):  # validation case 9
         state = GameState(population=1_000, happiness=100.0, budget=1_000_000)
         report = sim.advance_month(state)
