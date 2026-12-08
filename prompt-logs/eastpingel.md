@@ -74,3 +74,10 @@
 
 **Summary of response:** Updated the isometric view to represent one residential home per 100 people, distribute homes across completed residential zones by area, and alternate 1- and 2-story house heights. Added population-update, allocation, and label-layering tests; all 152 tests pass.
 **Files changed:** `ui/map_iso.py`, `ui/game_screen.py`, `tests/test_iso.py`, `spec.md`, `PLAN.md`, `prompt-logs/eastpingel.md`
+
+## 2026-12-07 21:55 (local time)
+**Prompt:**
+> make it every 50 people instead
+
+**Summary of response:** Changed residential density to one home per 50 people and updated the specification, plan, and population-allocation tests. All 152 tests pass.
+**Files changed:** `ui/map_iso.py`, `tests/test_iso.py`, `spec.md`, `PLAN.md`, `prompt-logs/eastpingel.md`

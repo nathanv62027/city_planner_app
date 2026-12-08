@@ -72,17 +72,17 @@ class IsoGeometryTests(unittest.TestCase):
 
         counts = residential_building_counts(city.zones, 1_000)
 
-        self.assertEqual(sum(counts.values()), 10)
-        self.assertEqual(counts[large_zone.id], 7)
-        self.assertEqual(counts[small_zone.id], 3)
-        self.assertEqual(sum(residential_building_counts(city.zones, 99).values()), 0)
-        self.assertEqual(sum(residential_building_counts(city.zones, 100).values()), 1)
+        self.assertEqual(sum(counts.values()), 20)
+        self.assertEqual(counts[large_zone.id], 13)
+        self.assertEqual(counts[small_zone.id], 7)
+        self.assertEqual(sum(residential_building_counts(city.zones, 49).values()), 0)
+        self.assertEqual(sum(residential_building_counts(city.zones, 50).values()), 1)
         self.assertEqual(
-            sum(residential_building_counts(city.zones, 300_000).values()), 3_000)
+            sum(residential_building_counts(city.zones, 300_000).values()), 6_000)
 
         large_zone.under_construction = True
         completed_counts = residential_building_counts(city.zones, 1_000)
-        self.assertEqual(completed_counts, {small_zone.id: 10})
+        self.assertEqual(completed_counts, {small_zone.id: 20})
 
     def test_residential_buildings_vary_between_one_and_two_stories(self):
         zone = CityMap().add_zone("residential", (10, 10, 6, 4))
@@ -140,12 +140,12 @@ class IsoMapViewTests(unittest.TestCase):
                 if zone.kind == "residential"
             )
 
-        self.assertEqual(residential_count(), 10)
+        self.assertEqual(residential_count(), 20)
         self.app.state.population = 1_200
         self.app.screen.refresh_todos()
 
         self.assertEqual(self.view.population, 1_200)
-        self.assertEqual(residential_count(), 12)
+        self.assertEqual(residential_count(), 24)
 
     def test_residential_label_stays_above_buildings(self):
         zone = next(zone for zone in self.view.city.zones if zone.kind == "residential")

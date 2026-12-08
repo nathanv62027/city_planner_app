@@ -14,7 +14,7 @@ from ui.widgets import FlatButton
 
 STORIES_BY_LEVEL = {1: 1, 2: 4, 3: 10, 4: 20}
 BUILDINGS_BY_LEVEL = {1: 2, 2: 4, 3: 6, 4: 9}
-RESIDENTS_PER_HOME = 100
+RESIDENTS_PER_HOME = 50
 GRID_SPACING = 16
 CLICK_SLOP = 4
 
@@ -44,7 +44,7 @@ def zone_draw_order(zones):
 
 
 def residential_building_counts(zones, population):
-    """Allocate one residential building per 100 people across completed zones."""
+    """Allocate one residential building per 50 people across completed zones."""
     residential_zones = [
         zone for zone in zones
         if zone.kind == "residential" and not zone.under_construction
