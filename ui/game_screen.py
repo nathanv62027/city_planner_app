@@ -8,7 +8,7 @@ panel becomes a small preview card floating on the map: the to-do card shows
 the main task, the statistics card shows budget, happiness, and population.
 Clicking a preview card opens the panel again.
 
-The game clock (spec.md: Time) runs here: one month passes every 60 seconds
+The game clock (spec.md: Time) runs here: one month passes every 30 seconds
 (2 seconds with --fast).
 """
 
@@ -17,7 +17,8 @@ import time
 import tkinter as tk
 from tkinter import messagebox
 
-from game import catalog, construction, growth, sim, todo, units
+from game import catalog, construction, growth, sim, todo, tutorial, units
+from game.citymap import RESIDENTS_PER_CELL
 from game.citymap import CELL_ACRES, CELL_MILES
 from ui import theme
 from ui.map_2d import MapView2D
@@ -27,6 +28,10 @@ from ui.tooltips import bind_term_tooltip
 from ui.widgets import FlatButton, RoundedPanel
 
 TOP_BAR_HEIGHT = 52     # pixels
+CAPACITY_BAR_HEIGHT = 6  # pixels
+# Game speed buttons in the top bar: (speed multiplier, label). At 2x a month
+# takes half as long (15 seconds instead of 30).
+GAME_SPEEDS = [(0.5, "½×"), (1, "1×"), (2, "2×"), (3, "3×")]
 PREVIEW_MARGIN = 12     # pixels between a preview card and the map edge
 PREVIEW_WIDTH = 240     # pixels
 CLOCK_TICK_MS = 200     # milliseconds between clock checks
@@ -36,6 +41,7 @@ STAT_ROWS = [
     ("budget", "Budget remaining"),
     ("happiness", "Happiness"),
     ("population", "Population"),
+    ("capacity", "Housing capacity"),
     ("rate", "Population growth rate"),
     ("income", "Monthly income"),
     ("expenses", "Monthly expenses"),
@@ -47,6 +53,7 @@ PREVIEW_STATS = [
     ("budget", "Budget"),
     ("happiness", "Happiness"),
     ("population", "Population"),
+    ("capacity", "Housing"),
 ]
 NO_VALUE = "—"  # em dash shown until a value exists
 ARROW_LEFT = "❮"   # collapse toward the left / open to the left
@@ -60,16 +67,20 @@ class GameScreen(tk.Frame):
         self.state = app.state
         self.todo_collapsed = False
         self.stats_collapsed = False
+        # Game speed is kept on the app so it survives screen rebuilds (e.g. a
+        # theme change); it is not part of the saved city.
+        self.base_seconds_per_month = app.seconds_per_month
+        self.speed = getattr(app, "game_speed", 1)
         self._build_top_bar()
         self._build_body()
         self._build_previews()
+        self._build_tutorial_card()
         self.set_todo_summary(None, 0)
         self._apply_layout()
         self.refresh_stats()
         self.refresh_todos()
 
         # Game clock
-        self.seconds_per_month = app.seconds_per_month
         self.paused = False
         self._month_deadline = time.monotonic() + self.seconds_per_month
         self._paused_remaining = None
@@ -100,12 +111,27 @@ class GameScreen(tk.Frame):
         self.date_label.pack(side="left", padx=theme.PAD)
 
         # "Next month in 42 seconds", or the paused notice.
-        self.countdown_label = tk.Label(bar, text="", font=theme.font(12),
-                                        bg=c["panel"], fg=c["text_muted"])
+        # Fixed width so the speed buttons beside it don't shift as digits change.
+        self.countdown_label = tk.Label(bar, text="", font=theme.font(12), width=28,
+                                        anchor="w", bg=c["panel"], fg=c["text_muted"])
         self.countdown_label.pack(side="left")
         self.paused_label = tk.Label(bar, text="Paused  •  resume from Menu",
                                      font=theme.font(12, "bold"), bg=c["accent"], fg="#ffffff",
                                      padx=theme.PAD_SMALL, pady=2)
+
+        # Game speed: ½×, 1×, 2×, 3× (right of the countdown).
+        self.speed_frame = tk.Frame(bar, bg=c["panel"])
+        self.speed_frame.pack(side="left", padx=(theme.PAD, 0))
+        tk.Label(self.speed_frame, text="Speed", font=theme.font(11), bg=c["panel"],
+                 fg=c["text_muted"]).pack(side="left", padx=(0, 6))
+        self.speed_buttons = {}
+        for speed, label in GAME_SPEEDS:
+            button = FlatButton(self.speed_frame, label,
+                                command=lambda value=speed: self.set_speed(value),
+                                primary=speed == self.speed, size=11)
+            button.configure(padx=10, pady=2)
+            button.pack(side="left", padx=1)
+            self.speed_buttons[speed] = button
 
     # Three columns --------------------------------------------------------
     def _build_body(self):
@@ -180,6 +206,31 @@ class GameScreen(tk.Frame):
                              fg=c["text"], anchor="w")
             value.pack(fill="x", padx=theme.PAD_SMALL, pady=(0, 6))
             self.stat_values[key] = value
+            if key == "capacity":
+                self._build_capacity_bar(row)
+
+    def _build_capacity_bar(self, row):
+        """A thin bar under the housing capacity: how full the city's homes are."""
+        c = theme.COLORS
+        self.capacity_bar = tk.Canvas(row, height=CAPACITY_BAR_HEIGHT, bg=c["land"],
+                                      highlightthickness=0)
+        self.capacity_bar.pack(fill="x", padx=theme.PAD_SMALL, pady=(0, 4))
+        self.capacity_bar.bind("<Configure>", lambda _e: self._draw_capacity_bar())
+        self.capacity_note = tk.Label(row, text="", font=theme.font(10), bg=c["panel_alt"],
+                                      fg=c["text_muted"], anchor="w", justify="left")
+        self.capacity_note.pack(fill="x", padx=theme.PAD_SMALL, pady=(0, 6))
+        row.bind("<Configure>", lambda e: self.capacity_note.configure(
+            wraplength=max(e.width - 2 * theme.PAD_SMALL - 4, 80)), add="+")
+        self._capacity_fill = 0.0
+        self._capacity_color = c["accent"]
+
+    def _draw_capacity_bar(self):
+        bar = self.capacity_bar
+        bar.delete("all")
+        width = bar.winfo_width()
+        if width > 1 and self._capacity_fill > 0:
+            bar.create_rectangle(0, 0, width * min(1.0, self._capacity_fill),
+                                 CAPACITY_BAR_HEIGHT, fill=self._capacity_color, outline="")
 
     def _create_map_view(self, mode, camera=None):
         if mode == "3d":
@@ -289,6 +340,84 @@ class GameScreen(tk.Frame):
         for child in widget.winfo_children():
             self._make_clickable(child, command)
 
+    # New-city tutorial (spec.md: TUTORIAL) ------------------------------------
+    def _build_tutorial_card(self):
+        """A card at the top of the City To-do List with the tutorial steps.
+        (When the panel is collapsed, its preview card shows the current step.)"""
+        c = theme.COLORS
+        bg = c["panel_alt"]
+        card = tk.Frame(self.todo_panel.content, bg=bg, highlightthickness=1,
+                        highlightbackground=c["accent"])
+        self.tutorial_card = card
+        self._tutorial_labels = []
+
+        def label(text="", size=11, weight="normal", fg=None, pady=0):
+            widget = tk.Label(card, text=text, font=theme.font(size, weight), bg=bg,
+                              fg=fg or c["text"], anchor="w", justify="left")
+            widget.pack(fill="x", padx=theme.PAD_SMALL + 4, pady=pady)
+            self._tutorial_labels.append(widget)
+            return widget
+
+        label("Tutorial", 10, "bold", c["accent"], (theme.PAD_SMALL, 0))
+        label("Build your first homes", 13, "bold")
+        self.tutorial_intro = label(size=11, fg=c["text_muted"], pady=(2, 4))
+        self.tutorial_steps = {key: label(pady=2) for key in ("residential", "road")}
+        self.tutorial_note = label(
+            "These first two are built right away. Later projects take months.",
+            10, fg=c["text_muted"], pady=(4, 0))
+        self.tutorial_button = FlatButton(card, "Start the clock", command=self.finish_tutorial,
+                                          primary=True, size=11)
+        self.tutorial_button.pack(fill="x", padx=theme.PAD_SMALL + 4, pady=theme.PAD_SMALL)
+        # Wrap the text to the card's width as the panel resizes.
+        card.bind("<Configure>", lambda e: [
+            item.configure(wraplength=max(e.width - 2 * (theme.PAD_SMALL + 4) - 6, 80))
+            for item in self._tutorial_labels])
+        if self.state.tutorial_active:
+            card.pack(fill="x", padx=theme.PAD, pady=(0, theme.PAD_SMALL),
+                      before=self.todo_actions)
+        self._update_tutorial_card()
+
+    def _update_tutorial_card(self):
+        s, c = self.state, theme.COLORS
+        if not s.tutorial_active:
+            return
+        self.tutorial_intro.configure(
+            text=f"Your town has shops (C), a park (P), and factories (I), but no homes "
+                 f"for its {units.people(s.population)}. Finish both steps to start "
+                 f"the clock.")
+        acres = units.acres(tutorial.acres_needed(s.population))
+        cells = units.count(tutorial.cells_needed(s.population),
+                            "grid cell", "grid cells")
+        steps = {
+            "residential": (
+                s.tutorial_residential_done,
+                "Residential zone: pick Residential (bottom-left of the map) and drag "
+                f"a rectangle. Housing everyone takes {acres} ({cells})."),
+            "road": (
+                s.tutorial_road_done,
+                "Road: pick Road and drag a straight line, for example from Main St "
+                "to your new homes."),
+        }
+        for key, (done, text) in steps.items():
+            self.tutorial_steps[key].configure(
+                text=f"{'✓' if done else '○'}  {text}",
+                fg=c["good"] if done else c["text"])
+        ready = tutorial.is_ready_to_finish(s)
+        self.tutorial_button.set_enabled(ready)
+        self.tutorial_button.configure(
+            text="Start the clock" if ready else "Finish both steps to start")
+
+    def finish_tutorial(self):
+        """End the tutorial once both steps are done; the clock starts now."""
+        if not tutorial.is_ready_to_finish(self.state):
+            return False
+        tutorial.finish(self.state)
+        self.tutorial_card.pack_forget()
+        self._month_deadline = time.monotonic() + self.seconds_per_month
+        self.refresh_stats()
+        self.refresh_todos()
+        return True
+
     # Collapse / expand ------------------------------------------------------
     def collapse_todo(self):
         self.todo_collapsed = True
@@ -352,6 +481,7 @@ class GameScreen(tk.Frame):
         self.set_stat("happiness", units.percent(s.happiness),
                       c["bad"] if s.happiness <= 50 else None)
         self.set_stat("population", units.people(s.population))
+        self._refresh_capacity()
         rate_color = c["good"] if s.population_rate > 0 else c["bad"] if s.population_rate < 0 else None
         self.set_stat("rate", units.rate_per_month(s.population_rate), rate_color)
         # Before the first month runs, show what this month will bring.
@@ -369,11 +499,38 @@ class GameScreen(tk.Frame):
                  f"  •  {units.money(sim.STAFF_SALARY)} per staff member per month")
         self.fire_staff_button.set_enabled(s.staff > 0)
 
+    def _refresh_capacity(self):
+        """Housing capacity vs. current population (spec.md: Residential Capacity)."""
+        s, c = self.state, theme.COLORS
+        capacity = s.city_map.residential_capacity
+        over = s.population > capacity
+        self.set_stat("capacity", f"{s.population:,} of {units.people(capacity)}",
+                      c["bad"] if over else None)
+        if capacity > 0:
+            self._capacity_fill = s.population / capacity
+            share = units.percent(100 * s.population / capacity)
+            if over:
+                note = (f"{share} full  •  {units.people(s.population - capacity)} "
+                        "without homes")
+            else:
+                note = f"{share} full  •  room for {units.people(capacity - s.population)}"
+        else:
+            self._capacity_fill = 1.0 if s.population else 0.0
+            note = "No homes yet  •  build a residential zone"
+        note += f"\n{units.people(RESIDENTS_PER_CELL)} per 2.5-acre residential cell"
+        self._capacity_color = c["bad"] if over else c["accent"]
+        self.capacity_note.configure(text=note, fg=c["bad"] if over else c["text_muted"])
+        self._draw_capacity_bar()
+
     # Game clock ---------------------------------------------------------------
     def _clock_tick(self):
         """Checks the clock 5 times a second: runs a month when it is due and
         updates the countdown."""
-        if not self.paused:
+        if not self.paused and self.state.tutorial_active:
+            # The clock waits until the tutorial is finished.
+            self._month_deadline = time.monotonic() + self.seconds_per_month
+            self.countdown_label.configure(text="Clock starts after the tutorial")
+        elif not self.paused:
             now = time.monotonic()
             if now >= self._month_deadline:
                 self.run_month()
@@ -445,6 +602,28 @@ class GameScreen(tk.Frame):
         else:
             self.pause()
 
+    @property
+    def seconds_per_month(self):
+        """Real seconds per in-game month at the current speed (30 seconds at 1×)."""
+        return self.base_seconds_per_month / self.speed
+
+    def set_speed(self, speed):
+        """Change the game speed. The time left in this month is rescaled, so
+        switching from 1× to 2× with 20 seconds left leaves 10 seconds."""
+        if speed == self.speed:
+            return
+        factor = self.speed / speed
+        if self.paused:
+            if self._paused_remaining is not None:
+                self._paused_remaining *= factor
+        else:
+            now = time.monotonic()
+            self._month_deadline = now + max(0.0, self._month_deadline - now) * factor
+        self.speed = speed
+        self.app.game_speed = speed
+        for value, button in self.speed_buttons.items():
+            button.set_primary(value == speed)
+
     def pause(self):
         """Stop the clock. The time left in the current month is kept."""
         if self.paused:
@@ -453,7 +632,7 @@ class GameScreen(tk.Frame):
         self._paused_remaining = max(0.0, self._month_deadline - time.monotonic())
         self.app.root.attributes("-alpha", 0.62)
         self.countdown_label.pack_forget()
-        self.paused_label.pack(side="left", padx=theme.PAD_SMALL)
+        self.paused_label.pack(side="left", padx=theme.PAD_SMALL, before=self.speed_frame)
 
     def resume(self):
         """Restart the clock with the time that was left in the month."""
@@ -464,7 +643,7 @@ class GameScreen(tk.Frame):
         self._paused_remaining = None
         self.app.root.attributes("-alpha", 1.0)
         self.paused_label.pack_forget()
-        self.countdown_label.pack(side="left")
+        self.countdown_label.pack(side="left", before=self.speed_frame)
 
     def destroy(self):
         """Stop the clock and the Esc key when leaving this screen."""
@@ -585,6 +764,11 @@ class GameScreen(tk.Frame):
                 return False
             is_extension = True
 
+        zone_kind = metadata.get("zone_kind") if target_type == "zone" else None
+        instant = is_new and tutorial.builds_instantly(self.state, target_type, zone_kind)
+        if instant:
+            prompt += ("\n\nTutorial: this first one is built right away. "
+                       "You still pay its cost.")
         option = self.select_project("Project proposal", prompt, options)
         if option is None:
             return False
@@ -605,6 +789,12 @@ class GameScreen(tk.Frame):
             messagebox.showwarning(
                 "Project not started", "The project could not be funded.", parent=self)
             return False
+        if instant:
+            construction.finish_now(self.state, target_type, target_id)
+            tutorial.record_build(self.state, target_type, zone_kind)
+            self._update_tutorial_card()
+            self.refresh_stats()
+            self.refresh_todos()
         return True
 
     def _shrink_residential_zone(self, cells, apply):
@@ -664,6 +854,8 @@ class GameScreen(tk.Frame):
             summary = housing_need.title
         else:
             summary = needs[0].title if needs else None
+        if self.state.tutorial_active:
+            summary = tutorial.current_step(self.state)
         self.set_todo_summary(summary, len(needs) + int(housing_need is not None))
 
     def _build_housing_need_card(self, need):

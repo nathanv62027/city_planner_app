@@ -14,17 +14,25 @@ The game teaches *how infrastructure decisions affect a city as a whole*. It doe
 
 ### 1. Start a city
 On the title screen:
-- **New City** starts a small town in the middle of a 40 × 40 mile map.
+- **New City** starts a small town in the middle of a 40 × 40 mile map, with a short tutorial (see below).
 - **Continue** opens your most recent save.
 - **Load** lets you pick a save slot.
 
 A new city starts with 100–1,000 people, 100% happiness, and a $25,000,000 budget.
 
+**Tutorial:** the town starts with Main St, shops (C), a park (P), and factories (I), but no homes. A card at the top of the City To-do List asks you to:
+1. Build a residential zone. The card says how many acres it takes to house everyone (25 people per 2.5-acre cell).
+2. Build a road.
+
+These first two projects cost the usual amount but are built right away. The clock doesn't run until you finish both steps and press **Start the clock**.
+
+![New city tutorial: a tutorial card at the top of the City To-do List, and a town with shops, a park, and factories but no homes](docs/screenshots/tutorial.png)
+
 ### 2. Read the game screen
 
-![Game screen: the to-do list on the left, the city map in the middle, and city statistics on the right](docs/screenshots/game-screen.png)
+![Game screen: the to-do list on the left, the city map in the middle with a selected residential zone under construction, and city statistics on the right including housing capacity](docs/screenshots/game-screen.png)
 
-- **Top bar:** the Menu button, the in-game date (month and year), and a countdown to the next month. One month passes every 60 seconds of real time.
+- **Top bar:** the Menu button, the in-game date (month and year), a countdown to the next month, and **speed buttons**. One month passes every 30 seconds of real time at 1×; choose ½× (60 seconds), 2× (15 seconds), or 3× (10 seconds) to slow down or speed up.
 - **City To-do List (left):** repair tasks for infrastructure that has worn out, such as "Repair Asphalt road near Main St." Each task also shows as a red pin (!) on the map. **Review repair options** to choose a fix. You can also hire or fire public works staff here ($7,000 per staff member per month). More staff unlocks better options, such as concrete roads.
 - **City map (middle):** your city, with color-coded zones:
 
@@ -36,7 +44,7 @@ A new city starts with 100–1,000 people, 100% happiness, and a $25,000,000 bud
   | **P** | Park (dark green) |
 
   Roads are gray. The line at the top of the map shows total road length (miles) and zoned land (acres).
-- **City Statistics (right):** budget remaining ($), happiness (%), population (people), growth rate (% per month), monthly income and expenses ($ per month), city tier, and staff count.
+- **City Statistics (right):** budget remaining ($), happiness (%), population (people), **housing capacity** (your population vs. how many people your homes can hold, with a bar showing how full they are), growth rate (% per month), monthly income and expenses ($ per month), city tier, and staff count.
 - **Arrow buttons (❮ ❯)** collapse either side panel to give the map more room. A collapsed panel becomes a small preview card on the map; click the card to open the panel again.
 
 ### 3. Build and edit
@@ -49,7 +57,7 @@ Use the tools in the bottom-left corner of the map:
 | **Road** | Drag a straight line (horizontal or vertical, at least 660 feet long). Roads can cross other roads. |
 | **Bulldoze** | Click a zone or road to remove it. This is free and instant. The Delete key does the same for a selected item. |
 
-When you finish drawing, a **project proposal** shows the cost ($), construction time (months), and lifetime (years). Press **Build** to pay up front, or **Cancel** to pay nothing. New work shows "Building · N months" on the map until it is done. You can't start a project that costs more than your remaining budget.
+When you finish drawing, a **project proposal** shows the cost ($), construction time (months), and lifetime (years). Press **Build** to pay up front, or **Cancel** to pay nothing. Work in progress is drawn with a **dashed outline** until it is done. Select it to see "Under construction" and the months left. You can't start a project that costs more than your remaining budget.
 
 Example: a 60-acre residential zone costs about $2,400,000 and takes about 13 months to build.
 
@@ -63,6 +71,7 @@ Example: a 60-acre residential zone costs about $2,400,000 and takes about 13 mo
 ### 5. Watch the trade-offs
 - **Cheap vs. expensive:** asphalt roads cost about $3,000,000 per mile and last about 15 years. Concrete roads cost about $5,000,000 per mile and last about 30 years, but need 2 staff members.
 - **Disrepair:** infrastructure older than its lifetime is in disrepair. That lowers happiness, doubles its upkeep, and adds a repair task.
+- **Homes limit growth:** each completed 2.5-acre residential cell houses 25 people. Residents over capacity lower happiness by the same share (for example, 20% of people without homes = −20 percentage points).
 - **Happiness drives growth:** above 50% happiness the population grows (up to +5% per month); below 50% it shrinks (down to −5% per month).
 - **Going broke hurts:** if the budget drops below $0, no new projects can start and happiness falls 5 percentage points each month.
 
@@ -107,9 +116,10 @@ These options make it quicker to test the game:
 
 | Option | Effect |
 |---|---|
-| `--fast` | 1 month passes every 2 seconds instead of 60 seconds |
+| `--fast` | 1 month passes every 2 seconds instead of 30 seconds |
 | `--population N` | Start the new city with N people |
 | `--budget N` | Start the new city with N US dollars |
+| `--skip-tutorial` | Start new cities as the full starter town, without the tutorial |
 
 Example: `python3 app.py --fast --population 300000`
 

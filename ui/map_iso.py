@@ -8,7 +8,8 @@ from game.citymap import ZONE_INITIALS, ZONE_NAMES, Road, Zone
 from ui import theme
 from ui.map_2d import (
     COMPASS_RADIUS, DEFAULT_SCALE, KEY_PAN_STEP, MARGIN, MAX_SCALE, MIN_SCALE,
-    TOUCHPAD_ZOOM_RATE, ZOOM_STEP, added_rectangles, touchpad_deltas,
+    CONSTRUCTION_DASH, TOUCHPAD_ZOOM_RATE, ZOOM_STEP, added_rectangles,
+    construction_status, touchpad_deltas,
 )
 from ui.widgets import FlatButton
 
@@ -311,20 +312,6 @@ class MapViewIso:
                 fill=c[zone.kind], font=theme.font(9, "bold"),
                 tags=("map", f"zone:{zone.id}"),
             )
-            extension = self._zone_extension_project(zone)
-            if extension is not None:
-                additions = added_rectangles(zone.rect, extension.geometry)
-                added_rect = max(additions, key=lambda rect: rect[2] * rect[3])
-                x, y, width, height = added_rect
-                expansion_center = self.cell_to_screen(
-                    x + width / 2, y + height / 2)
-                self.canvas.create_text(
-                    expansion_center[0], expansion_center[1],
-                    text=f"Expanding · {units.months(extension.months_remaining)}",
-                    fill=c["text"], font=theme.font(8, "bold"),
-                    tags=("map", f"zone:{zone.id}",
-                          f"planned_extension_{zone.id}", "planned_extension_label"),
-                )
 
         if self.selected is not None:
             self._draw_selection()
@@ -354,25 +341,21 @@ class MapViewIso:
         points = self._zone_corners(zone)
         color = c[zone.kind]
         extension = self._zone_extension_project(zone)
+        building = zone.under_construction and extension is None
+        # Under construction: a faint fill and a dashed outline, no buildings or
+        # label (the months left show in the info card when selected).
         fill = (
-            c["panel_alt"] if zone.under_construction and extension is None
+            theme.blend(color, c["land"], 0.85) if building
             else theme.blend(color, c["land"], 0.35)
         )
         self.canvas.create_polygon(
             *[coordinate for point in points for coordinate in point],
-            fill=fill, outline=color, width=2,
-            tags=("map", f"zone:{zone.id}", "zone_ground"),
+            fill=fill, outline=color, width=2, dash=CONSTRUCTION_DASH if building else (),
+            tags=("map", f"zone:{zone.id}", "zone_ground")
+            + (("under_construction",) if building else ()),
         )
         if extension is not None:
             self._draw_zone_extension(zone, extension)
-        center = self.cell_to_screen(zone.x + zone.w / 2, zone.y + zone.h / 2)
-        if zone.under_construction and extension is None:
-            self.canvas.create_text(
-                center[0], center[1] + 14,
-                text=f"Building · {units.months(zone.months_remaining)}",
-                fill=c["text"], font=theme.font(8, "bold"),
-                tags=("map", f"zone:{zone.id}"),
-            )
 
     def _zone_extension_project(self, zone):
         return next((
@@ -405,7 +388,7 @@ class MapViewIso:
         ]
         self.canvas.create_polygon(
             *[coordinate for point in points for coordinate in point],
-            fill="", outline=c["accent"], dash=(5, 3), width=2,
+            fill="", outline=c["accent"], dash=CONSTRUCTION_DASH, width=2,
             tags=("map", f"zone:{zone.id}", f"planned_extension_{zone.id}"),
         )
 
@@ -452,7 +435,7 @@ class MapViewIso:
             color = theme.COLORS["bad"]
         self.canvas.create_line(
             *start, *end, fill=color, width=max(2, self.scale * 0.18),
-            dash=(5, 4) if road.under_construction else (),
+            dash=CONSTRUCTION_DASH if road.under_construction else (),
             tags=("map", f"road:{road.id}", "road_surface"),
         )
 
@@ -473,6 +456,11 @@ class MapViewIso:
                 f"{ZONE_NAMES[self.selected.kind]} · {units.acres(self.selected.acres)}\n"
                 f"{units.development_level(level)} · {story_label}"
             )
+            status = construction_status(self.selected, self.projects_provider())
+            if self.selected.under_construction and not status.startswith("Expanding"):
+                label = f"{ZONE_NAMES[self.selected.kind]} · {units.acres(self.selected.acres)}"
+            if status:
+                label += f"\n{status}"
             anchor = self.cell_to_screen(
                 self.selected.x + self.selected.w / 2,
                 self.selected.y + self.selected.h / 2,
@@ -486,6 +474,9 @@ class MapViewIso:
                 tags=("map", "selection"),
             )
             label = f"{self.selected.name} · {units.miles(self.selected.miles)}"
+            status = construction_status(self.selected, self.projects_provider())
+            if status:
+                label += f"\n{status}"
             anchor = self.cell_to_screen(
                 (self.selected.x1 + self.selected.x2 + 1) / 2,
                 (self.selected.y1 + self.selected.y2 + 1) / 2,

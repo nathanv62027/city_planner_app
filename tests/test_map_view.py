@@ -24,9 +24,11 @@ class MapViewTests(unittest.TestCase):
         except tk.TclError:
             self.skipTest("no display available")
         self.root.withdraw()
-        from app import App
+        from app import App, parse_args
         self._tmp = tempfile.TemporaryDirectory()
-        self.app = App(self.root, saves_dir=Path(self._tmp.name))
+        # These tests use the full starter town; the tutorial has its own tests.
+        self.app = App(self.root, saves_dir=Path(self._tmp.name),
+                       options=parse_args(["--skip-tutorial"]))
         self.app.show_game()
         self.view = self.app.screen.map_view
         self.city = self.view.city
@@ -152,9 +154,14 @@ class MapViewTests(unittest.TestCase):
         self.assertTrue(project.is_extension)
         self.assertTrue(self.view.canvas.find_withtag(
             f"planned_extension_{zone.id}"))
-        label = self.view.canvas.find_withtag("planned_extension_label")
-        self.assertTrue(label)
-        self.assertIn("Expanding", self.view.canvas.itemcget(label[-1], "text"))
+        # No label on the map; selecting the zone shows the months left.
+        self.assertFalse(self.view.canvas.find_withtag("planned_extension_label"))
+        self.view.selected = zone
+        self.view.redraw()
+        card_text = [self.view.canvas.itemcget(i, "text")
+                     for i in self.view.canvas.find_withtag("info_card")
+                     if self.view.canvas.type(i) == "text"]
+        self.assertIn(f"Expanding  •  {project.months_remaining} months left", card_text[0])
         for _ in range(project.months_total):
             from game import sim
             sim.advance_month(self.app.state)

@@ -42,6 +42,7 @@ INITIAL_MAX_PX = 30     # largest zone initial (pixels tall)
 CARD_PAD_X = 10         # pixels of padding inside the selection info card
 CARD_PAD_Y = 6
 CARD_GAP = 10           # pixels between the card and the selected item
+CONSTRUCTION_DASH = (5, 3)  # dashed outline for zones and roads under construction
 HANDLE_SIZE = 8         # pixels, corner/end handles on the selection
 HANDLE_HIT = 10         # pixels, how close a click must be to grab a handle
 MARGIN = 12             # pixels between overlays and the map edge
@@ -60,6 +61,21 @@ TOOLS = [
     ("bulldoze", "Bulldoze"),
 ]
 TOOL_CURSORS = {"select": "arrow", "road": "crosshair", "bulldoze": "X_cursor"}
+
+
+def construction_status(item, projects):
+    """Info-card line for a zone or road that is being built, e.g.
+    "Under construction  •  5 months left". Empty when nothing is being built."""
+    extension = next((
+        project for project in projects
+        if isinstance(item, Zone) and project.target_type == "zone"
+        and project.target_id == item.id and project.is_extension
+    ), None)
+    if extension is not None:
+        return f"Expanding  •  {units.months(extension.months_remaining)} left"
+    if item.under_construction:
+        return f"Under construction  •  {units.months(item.months_remaining)} left"
+    return ""
 
 
 def added_rectangles(old_rect, new_rect):
@@ -306,15 +322,19 @@ class MapView2D:
             if project.target_type == "zone" and project.target_id == zone.id
             and project.is_extension and project.geometry is not None
         ), None)
+        building = zone.under_construction and extension is None
+        # Under construction: a faint fill and a dashed outline (no label; the
+        # months left show in the info card when the zone is selected).
         fill = (
-            c["panel_alt"] if zone.under_construction and extension is None
+            theme.blend(color, c["land"], 0.85) if building
             else theme.blend(development_color, c["land"], 0.55)
         )
         # Outline drawn 1 pixel inside the zone's edge so it stays fully visible.
         zone_tag = f"zone_{zone.id}"
         self.canvas.create_rectangle(
             sx0 + 1, sy0 + 1, sx1 - 1, sy1 - 1,
-            fill=fill, outline=outline, width=2, tags=("map", zone_tag))
+            fill=fill, outline=outline, width=2, dash=CONSTRUCTION_DASH if building else (),
+            tags=("map", zone_tag) + (("under_construction",) if building else ()))
         if extension is not None:
             self._draw_zone_extension(zone, extension)
         # Initial (R, C, I, P) in the zone's outline color, sized to the zone.
@@ -325,19 +345,6 @@ class MapView2D:
                                     fill=color, font=theme.font(-size_px, "bold"), tags="map")
         if smaller_side >= 14:
             self._draw_development_icon(zone, (sx0, sy0, sx1, sy1), color)
-        if extension is not None:
-            self.canvas.create_text(
-                (sx0 + sx1) / 2, (sy0 + sy1) / 2 + 12,
-                text=f"Expanding · {units.months(extension.months_remaining)}",
-                fill=c["text"], font=theme.font(9, "bold"),
-                tags=("map", f"planned_extension_{zone.id}", "planned_extension_label"),
-            )
-        elif zone.under_construction:
-            self.canvas.create_text(
-                (sx0 + sx1) / 2, (sy0 + sy1) / 2 + 12,
-                text=f"Building · {units.months(zone.months_remaining)}",
-                fill=c["text"], font=theme.font(9, "bold"), tags="map",
-            )
 
     def _draw_zone_extension(self, zone, project):
         c = theme.COLORS
@@ -348,7 +355,7 @@ class MapView2D:
             )
         self.canvas.create_rectangle(
             *self._rect_on_screen(project.geometry), fill="",
-            outline=c["accent"], width=2, dash=(5, 3),
+            outline=c["accent"], width=2, dash=CONSTRUCTION_DASH,
             tags=("map", f"planned_extension_{zone.id}"),
         )
 
@@ -376,14 +383,14 @@ class MapView2D:
         sx0, sy0, sx1, sy1 = self._rect_on_screen(road.rect)
         color = c["bad"] if self._has_need("road", road.id) else c["road"]
         if road.under_construction:
-            color = c["panel_alt"]
+            # Under construction: a dashed outline of the road (no label; the
+            # months left show in the info card when the road is selected).
+            self.canvas.create_rectangle(
+                sx0 + 1, sy0 + 1, sx1 - 1, sy1 - 1, fill=theme.blend(color, c["land"], 0.8),
+                outline=color, width=2, dash=CONSTRUCTION_DASH,
+                tags=("map", "under_construction"))
+            return
         self.canvas.create_rectangle(sx0, sy0, sx1, sy1, fill=color, outline="", tags="map")
-        if road.under_construction:
-            self.canvas.create_text(
-                (sx0 + sx1) / 2, (sy0 + sy1) / 2,
-                text=f"Building · {units.months(road.months_remaining)}", fill=c["text"],
-                font=theme.font(9, "bold"), tags="map",
-            )
 
     def _draw_selection(self, item):
         c = theme.COLORS
@@ -406,8 +413,12 @@ class MapView2D:
             text = f"{ZONE_NAMES[item.kind]}  •  {units.acres(item.acres)}"
         else:
             text = f"{item.name}  •  {units.miles(item.miles)}"
+        status = self.construction_status(item)
+        if status:
+            text += f"\n{status}"
         text_item = canvas.create_text(0, 0, text=text, fill=c["text"], font=theme.font(11, "bold"),
-                                       anchor="center", tags=("map", "info_card"))
+                                       anchor="center", justify="center",
+                                       tags=("map", "info_card"))
         bx0, by0, bx1, by1 = canvas.bbox(text_item)
         card_w, card_h = bx1 - bx0 + 2 * CARD_PAD_X, by1 - by0 + 2 * CARD_PAD_Y
         cx = min(max((sx0 + sx1) / 2, card_w / 2 + MARGIN), w - card_w / 2 - MARGIN)
@@ -427,6 +438,10 @@ class MapView2D:
         canvas.coords(text_item, cx, top + card_h / 2)
         canvas.tag_raise(box)
         canvas.tag_raise(text_item)
+
+    def construction_status(self, item):
+        """e.g. "Under construction  •  5 months left", or "" when finished."""
+        return construction_status(item, self.projects_provider())
 
     def _handle_points(self, item):
         """Screen points of the drag handles: zone corners, or road ends."""

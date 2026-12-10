@@ -12,6 +12,7 @@ Players should be able to explain how infrastructure choices affect city growth,
 - Trade-offs: Cheap infrastructure will deteriorate faster, Expensive infrastructure lasts longer, and hiring more city engineer/public works staff will open more efficient options of infrastructure to the user, at the cost of additional staff. The user chooses between these and balances budget when presented with challenges.
 - Pause Menu: The user opens the pause menu with a menu button or the Esc key to pause the game, save, load, change settings, or quit (see SAVE AND PAUSE MENU).
 - Map View Toggle: The user switches the map between 2D and 3D with a button on the map or the V key.
+- Game Speed: Speed buttons in the top bar, next to the countdown, set how fast time passes: ½× (1 month every 60 seconds), 1× (every 30 seconds, the default), 2× (every 15 seconds), or 3× (every 10 seconds).
 
 ## CALCULATIONS:
 - City Happiness: Is a percentage, starts at 100%, gets smaller by percent of infrastructure in disrepair and percent lack of utilities, gets bonuses from green spaces, green buildings, green infrastructure, etc.
@@ -21,7 +22,7 @@ Players should be able to explain how infrastructure choices affect city growth,
 - Population Rate: Is a decimal (change per month), dependent on city happiness. If city happiness is above 50%, amongst other factors, decimal is positive, otherwise negative.
     - Starting formula: Population Rate = (Happiness − 50) ÷ 1,000 per month. At 100% happiness the city grows 5% per month; at 0% it shrinks 5% per month.
     - New Population = Population × (1 + Population Rate), rounded to a whole number of people.
-- Time: Month to month basis, 1 month passes every minute (real time), city happiness, city population, population rate, and budget adjust every month on that minute. The game clock stops while the game is paused.
+- Time: Month to month basis, 1 month passes every 30 seconds (real time) at 1× speed (60 seconds at ½×, 15 seconds at 2×, 10 seconds at 3×), city happiness, city population, population rate, and budget adjust at the end of each month. The game clock stops while the game is paused, and does not start until the new-city tutorial is finished.
 - Infrastructure Lifetime: All infrastructure that the User implements has a lifetime (in years) before it deteriorates and is considered in disrepair. Use real world examples, for example:
     - Asphalt road (cheaper): about 15 years. Concrete road (more expensive): about 30 years.
     - Bridge: about 50 years with regular upkeep.
@@ -74,7 +75,7 @@ Buildings on the map show how developed each zone is. Two things decide a zone's
 The map can be shown in 2D or 3D. Both views show the same city and keep the same zoom and center point when switching.
 - 2D view (top-down): flat zones, roads, and utility lines on a light grid. This is the editing view: drawing and moving roads, resizing zones, and placing utilities happen here. Road lengths are shown in miles and zone sizes in acres.
     - Map scale: the map is a grid of 640 x 640 cells (40 miles x 40 miles). Each cell is 330 feet (1/16 mile) on a side, so one cell is 2.5 acres.
-    - A new city starts as a small town in the middle of the map: Main St and Center Ave crossing, two residential zones, one commercial, one industrial, and a park.
+    - A new city starts with the tutorial (see TUTORIAL): a small town in the middle of the map with Main St, one commercial zone, one industrial zone, and a park, but no homes. The full starter town (Main St and Center Ave crossing, two residential zones, one commercial, one industrial, and a park) is used with the `--skip-tutorial` testing option.
     - Tools (bottom-left corner of the map, opposite the zoom buttons): Select, Residential, Commercial, Industrial, Park, Road, Bulldoze.
     - Zones are drawn by dragging a rectangle. Zones cannot overlap each other or a road.
     - Editing (Select tool): click a zone or road first to select it. Once selected, drag it to move it, or drag its corner or end handles to resize a zone or lengthen/shorten a road. Dragging anything that isn't selected pans the map instead, so nothing moves by accident. Clicking empty map space clears the selection.
@@ -82,16 +83,17 @@ The map can be shown in 2D or 3D. Both views show the same city and keep the sam
     - Bulldoze, or the Delete key on a selected item, removes a zone or road.
     - While drawing, an outline shows where the zone or road will go (blue if it fits, red if it doesn't) with its size in acres or length in miles.
     - Completing a drawing opens a project proposal with available construction choices, cost, duration, and Build/Cancel. The project cannot be started if its cost exceeds the remaining budget.
-    - During a zone expansion, the completed footprint remains visible and the added footprint is shown as a planned construction area until the project completes.
+    - A zone or road under construction is drawn with a dashed outline and no label. Selecting it shows "Under construction" and the months left in its info card.
+    - During a zone expansion, the completed footprint remains visible and the added footprint is shown as a dashed planned construction area until the project completes; its info card shows "Expanding" and the months left.
     - Finished assets age monthly. Assets past their lifetime are marked in disrepair and get a repair task with a matching map pin. Selecting a task or pin highlights and centers its asset.
     - The top of the map shows total road length (miles) and zoned land (acres).
 - 3D view (isometric 2.5D): the map is tilted and buildings are drawn as extruded blocks with shaded sides, like a modern dark-mode map app. This view shows city growth. Residential buildings represent one home per 50 people, distributed among completed residential zones in proportion to their area, with a mix of one- and two-story houses. Clicking a zone or building shows its information but does not edit it.
 - Both views: a compass/north arrow in the top-right corner. Roads are plain (no center lines, no labels) and are drawn underneath zones so zone outlines are never covered.
-- Labels: each zone shows its initial (R = residential, C = commercial, I = industrial, P = park) in the same color as its outline. Selecting a zone or road shows a small card just above it with its full label: zone type and size in acres, or street name and length in miles.
+- Labels: each zone shows its initial (R = residential, C = commercial, I = industrial, P = park) in the same color as its outline. Selecting a zone or road shows a small card just above it with its full label: zone type and size in acres, or street name and length in miles, plus "Under construction" or "Expanding" and the months left while it is being built.
 - Moving around works with a trackpad or a mouse:
     - Zoom: two-finger scroll on a trackpad (like Apple or Google Maps; gentle, about 0.4% per pixel scrolled), the mouse wheel, the + / − buttons (bottom-right corner), or the + and − keys. Zoomed all the way out, the whole map fits on screen.
     - Pan: click and drag the map (Select tool), right-drag with any tool, or the arrow keys.
-    - No instructions are shown on the map itself.
+    - No instructions are shown on the map itself (the tutorial appears in the City To-do List).
 
 ## VISUAL STYLE:
 The app looks simple and modern, like a dark-mode navigation map:
@@ -105,11 +107,19 @@ The app looks simple and modern, like a dark-mode navigation map:
 - Opening the pause menu (menu button in the top-left corner, or Esc) pauses the game. While paused, the month timer stops and happiness, population, and budget do not change. A "Paused" label shows on screen.
 - Menu options: Resume, Save Game, Load Game, Settings, Quit to Title.
 - Save slots: 3 manual save slots plus 1 autosave slot. Each slot shows the city name, in-game date (month and year), population (people), budget ($), and the real date and time it was saved. Saving over a used slot asks for confirmation.
-- Autosave: every 12 in-game months (12 minutes, real time) and when quitting to the title screen.
+- Autosave: every 12 in-game months (6 minutes, real time, at 1× speed) and when quitting to the title screen.
 - A save stores the whole game state: in-game date, budget, population, happiness, population rate, zones and their development levels, roads, infrastructure with its age, staff, and the to-do list.
 - Saves are JSON files in a saves/ folder next to app.py. A missing or damaged save file shows an error message instead of crashing the app.
 - Quit to Title asks to save first if there are unsaved changes.
 - Settings: theme (dark/light), default map view (2D/3D), autosave on/off.
+
+## TUTORIAL:
+Every New City starts with a short tutorial. Loading a save does not (a city saved mid-tutorial resumes it).
+- The town starts with Main St, a commercial zone, a park, and an industrial zone, but no homes, so housing capacity is 0 people.
+- A tutorial card at the top of the City To-do List asks the player to (1) build a residential zone and (2) build a road. It says how many acres (and 2.5-acre grid cells) it takes to house everyone (25 people per cell). Each step gets a check mark when done.
+- The game clock does not run during the tutorial; the top bar says "Clock starts after the tutorial". Happiness stays at 100% until the tutorial ends.
+- The tutorial's first residential zone and first road use the normal project proposal and cost, but are built right away instead of taking months. Later projects take their normal construction time.
+- When both steps are done, a "Start the clock" button ends the tutorial, recalculates happiness (a zone too small for everyone lowers it), and starts the clock.
 
 ## OUT OF SCOPE:
 - This app should not teach you how infrastructure is built (the step by step process of constructing a road for example). This is not to learn how infrastructure is constructed, it is supposed to teach how building infrastructure affects the city/population/etc as a whole.
@@ -125,13 +135,13 @@ This app is an educational game. The audience will be English-speaking adults wh
     This screen will have buttons underneath the title: New City, Continue (opens the most recent save), and Load (choose a save slot).
     The background is a dark blue wireframe city skyline image (assets/title_background.png), with the title and buttons in the dark sky above the buildings.
 - In-game screen:
-    - A top bar with the menu button (top-left), the in-game date (month and year), a countdown to the next month ("Next month in 42 seconds"), and a "Paused" label in place of the countdown when paused
+    - A top bar with the menu button (top-left), the in-game date (month and year), a countdown to the next month ("Next month in 22 seconds"), a "Paused" label in place of the countdown when paused, and the game speed buttons (½×, 1×, 2×, 3×) right after the countdown. The selected speed is highlighted in blue. Changing speed rescales the time left in the current month (20 seconds left at 1× becomes 10 seconds at 2×). Speed is not saved with the city: each new or loaded city starts at 1×.
     - A map of the city that takes up half of the page, but centered in the middle of the screen, with the 2D/3D toggle, zoom buttons, and compass
     - On the left quarter of the screen there'll be the to-do list for the city and action buttons
-    - On the right quarter of the screen there'll be the city statistics, such as budget remaining ($), happiness of the population (%), city population (people), current population increase rate (+/- % per month), monthly income and expenses ($ per month), city tier, etc.
+    - On the right quarter of the screen there'll be the city statistics, such as budget remaining ($), happiness of the population (%), city population (people), housing capacity (current population vs. capacity in people, with a bar showing how full the city's homes are), current population increase rate (+/- % per month), monthly income and expenses ($ per month), city tier, etc.
     - Public works staff can be hired or fired from the to-do panel. Concrete roads and PVC water mains require a minimum staff count, shown with their project options.
     - Collapsible side panels: the to-do list and the city statistics each have an arrow button that collapses the panel, so the map gets its width. With both collapsed, the map fills the whole screen width.
-    - A collapsed panel becomes a small preview card floating in the map's top corner: the to-do card shows the main task and how many tasks are waiting; the statistics card shows budget ($), happiness (%), and population (people). Clicking a preview card opens the panel again.
+    - A collapsed panel becomes a small preview card floating in the map's top corner: the to-do card shows the main task and how many tasks are waiting; the statistics card shows budget ($), happiness (%), population (people), and housing (population vs. capacity, people). During the tutorial the to-do card shows the current tutorial step. Clicking a preview card opens the panel again.
 - Pause Menu: a panel over the dimmed in-game screen with Resume, Save Game, Load Game, Settings, and Quit to Title.
 - Save/Load Screen: shows the 3 manual slots and the autosave slot with their details.
 
@@ -144,13 +154,13 @@ Desktop App made with Python (3.10 or newer) and Tkinter, started with `python a
 ## OTHER FEATURES:
 - Hover tooltips explain civil terms in plain English (for example, "storm sewer: pipes that carry rainwater away from streets"), since users have no civil engineering background.
 
-- Testing options (for the team, not normal play): `--fast` makes 1 month pass every 2 seconds instead of 60 seconds; `--population N` starts the new city with N people; `--budget N` starts it with N US dollars. Example: `python3 app.py --fast --population 300000`.
+- Testing options (for the team, not normal play): `--fast` makes 1 month pass every 2 seconds instead of 30 seconds; `--population N` starts the new city with N people; `--budget N` starts it with N US dollars; `--skip-tutorial` starts new cities as the full starter town without the tutorial. Example: `python3 app.py --fast --population 300000 --skip-tutorial`.
 
 ## VALIDATION CASES:
 Rerun these after every change.
 1. Launch: `python app.py` (Windows) or `python3 app.py` (Mac) opens the title screen with "City Planner" and the New City, Continue, and Load buttons.
 2. New city: population starts between 100 and 1,000 people, happiness starts at 100%, and budget starts at $25,000,000.
-3. Time: with the game unpaused for 60 seconds, the in-game date moves forward 1 month and the stats update.
+3. Time: after the tutorial, with the game unpaused for 30 seconds, the in-game date moves forward 1 month and the stats update.
 4. Pause: opening the pause menu (button or Esc) stops the clock. After 2 minutes paused, the date, population, happiness, and budget are unchanged. Resume starts the clock again.
 5. Save/Load: save to slot 1, make a change (for example, build a road), then load slot 1. The game state matches the save exactly.
 6. Autosave: after 12 unpaused in-game months, the autosave slot updates.
@@ -167,9 +177,13 @@ Rerun these after every change.
 17. Collapsible panels: collapsing the to-do list or the statistics panel widens the map and shows its preview card (main task, or budget, happiness, and population). Clicking the card opens the panel again. With both collapsed, the map fills the screen width.
 18. Construction: a 60-acre residential zone costs about $2,400,000 and takes about 13 months; Cancel charges nothing, Build pays up front, and the zone completes after 13 months. An over-budget project cannot start.
 19. Infrastructure: a 15-year asphalt road enters disrepair after 180 months, doubles upkeep, lowers happiness, and creates a repair task with a matching map pin. Hiring 2 staff members unlocks concrete road work; staff salaries add $7,000 per staff member per month.
-20. Residential capacity: the starter city has 48 residential cells and supports 1,200 people. With a population of 1,500, the to-do list reports 300 people (20% of the population) over capacity and happiness is reduced by 20 percentage points. The task's action selects the Residential tool; completed residential construction raises capacity and updates the shortfall.
+20. Residential capacity: the full starter town (`--skip-tutorial`) has 48 residential cells and supports 1,200 people. With a population of 1,500, the to-do list reports 300 people (20% of the population) over capacity and happiness is reduced by 20 percentage points. The task's action selects the Residential tool; completed residential construction raises capacity and updates the shortfall.
 21. Residential resizing costs: expanding a finished residential zone by 1 grid cell (2.5 acres) costs $100,000 through the construction proposal. Shrinking it by 1 grid cell costs $25,000 upfront and happens immediately; canceling or lacking the budget leaves the zone and budget unchanged.
 22. Zone expansion construction: expanding a completed zone keeps its existing footprint in service while the proposed added footprint is visible in both map views. A second project on that zone is blocked with an active-construction message until the first project completes; then the expanded area is applied.
+23. Tutorial: New City starts with Main St plus commercial, park, and industrial zones, no residential zones, and the tutorial card in the to-do list. The clock does not advance. Building a residential zone and a road checks off both steps; both are paid for but finish right away. "Start the clock" ends the tutorial and months begin to pass. A later residential zone takes its normal construction time.
+24. Housing capacity: the statistics panel shows population vs. capacity (for example "640 of 800 people", 80% full). With no homes it reads "No homes yet"; over capacity it turns red and shows how many people are without homes.
+25. Construction display: a zone or road under construction is drawn with a dashed outline and no "Building" label on the map. Selecting it shows "Under construction" and the months left (or "Expanding" for a zone expansion) in its info card, in both the 2D and 3D views.
+26. Game speed: the top bar shows ½×, 1×, 2×, and 3× buttons next to the countdown, with 1× selected for a new city. At 2× a month passes every 15 seconds and at 3× every 10 seconds; at ½× every 60 seconds. Switching speed mid-month rescales the time left, and the clock still stops while paused.
 
 ## TEAM WORKFLOW:
 - Nathan created the folders and the repository, worked on the purpose/out of scope/user portions of spec.md. When building the app implemented phases 4-5 as detailed in PLAN.md.

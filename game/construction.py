@@ -65,6 +65,21 @@ def advance_projects(state):
         state.projects.remove(project)
 
 
+def finish_now(state, target_type, target_id):
+    """Complete a started project right away (used for the tutorial's first zone
+    and road). Its cost was already paid by start_project. Returns True if a
+    project was found and completed."""
+    project = next((
+        item for item in state.projects
+        if item.target_type == target_type and item.target_id == target_id
+    ), None)
+    if project is None:
+        return False
+    _complete_project(state, project, _project_map_target(state, project))
+    state.projects.remove(project)
+    return True
+
+
 def _complete_project(state, project, target):
     if project.target_type == "infrastructure":
         asset = next((item for item in state.infrastructure if item.id == project.target_id), None)

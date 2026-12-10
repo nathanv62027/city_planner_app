@@ -6,9 +6,10 @@ Start it with:
     python app.py     (Windows)
 
 Testing options (not part of normal play):
-    --fast            1 month passes every 2 seconds instead of every 60 seconds
+    --fast            1 month passes every 2 seconds instead of every 30 seconds
     --population N    start the new city with N people
     --budget N        start the new city with N US dollars
+    --skip-tutorial   start new cities as the full starter town, without the tutorial
 """
 
 import argparse
@@ -30,7 +31,7 @@ from ui.title_screen import TitleScreen
 MIN_PYTHON = (3, 10)
 WINDOW_SIZE = "1280x800"   # pixels
 MIN_WINDOW = (960, 600)    # pixels
-SECONDS_PER_MONTH = 60     # spec.md: 1 month passes every minute
+SECONDS_PER_MONTH = 30     # spec.md: 1 month passes every 30 seconds
 FAST_SECONDS_PER_MONTH = 2  # with --fast
 
 
@@ -44,6 +45,7 @@ class App:
         self.seconds_per_month = FAST_SECONDS_PER_MONTH if self.options.fast else SECONDS_PER_MONTH
         self.state = None
         self.screen = None
+        self.game_speed = 1       # 0.5, 1, 2, or 3 (top-bar speed buttons)
         self._saved_snapshot = None
         try:
             self.settings = load_settings(saves_dir)
@@ -70,14 +72,18 @@ class App:
         self._switch(TitleScreen)
 
     def show_game(self):
-        """Start a new city and open the game screen."""
-        self.state = new_game(population=self.options.population, budget=self.options.budget)
+        """Start a new city and open the game screen. New cities start with the
+        tutorial unless --skip-tutorial was given."""
+        self.state = new_game(population=self.options.population, budget=self.options.budget,
+                              tutorial=not self.options.skip_tutorial)
+        self.game_speed = 1   # new cities start at 1× speed
         self._saved_snapshot = None
         self._switch(GameScreen)
 
     def open_saved_game(self, state):
         """Open an already loaded city."""
         self.state = state
+        self.game_speed = 1
         self._saved_snapshot = copy.deepcopy(state)
         self._switch(GameScreen)
 
@@ -157,10 +163,12 @@ class App:
             messagebox.showerror("Could not save settings", str(error), parent=self.root)
             return False
 
-        was_game = isinstance(self.screen, GameScreen)
-        was_paused = was_game and self.screen.paused
+        screen = self.screen
+        was_game = isinstance(screen, GameScreen)
+        was_paused = isinstance(screen, GameScreen) and screen.paused
         paused_remaining = (
-            self.screen._paused_remaining if was_paused else None
+            screen._paused_remaining
+            if isinstance(screen, GameScreen) and was_paused else None
         )
         self.settings = settings.copy()
         theme.apply_theme(self.settings["theme"])
@@ -174,10 +182,11 @@ class App:
             self.show_title()
             return
         self._switch(GameScreen)
-        if was_paused:
-            self.screen.pause()
-            self.screen._paused_remaining = paused_remaining
-            self.screen.open_pause_menu()
+        screen = self.screen
+        if was_paused and isinstance(screen, GameScreen):
+            screen.pause()
+            screen._paused_remaining = paused_remaining
+            screen.open_pause_menu()
 
 
 def non_negative_int(text):
@@ -190,11 +199,14 @@ def non_negative_int(text):
 def parse_args(argv):
     parser = argparse.ArgumentParser(description="City Planner")
     parser.add_argument("--fast", action="store_true",
-                        help="testing: 1 month every 2 seconds instead of every 60 seconds")
+                        help="testing: 1 month every 2 seconds instead of every 30 seconds")
     parser.add_argument("--population", type=non_negative_int, metavar="N",
                         help="testing: start the new city with N people")
     parser.add_argument("--budget", type=int, metavar="N",
                         help="testing: start the new city with N US dollars")
+    parser.add_argument("--skip-tutorial", action="store_true",
+                        help="testing: start new cities as the full starter town, "
+                             "without the tutorial")
     return parser.parse_args(argv)
 
 

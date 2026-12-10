@@ -226,3 +226,50 @@
 
 **Summary of response:** Pulled one new commit (a teammate's prompt-log entry; no code changes). All 187 unit tests pass. Launched the app with `python3 app.py` and it started without errors. Committed and pushed this log entry.
 **Files changed:** `prompt-logs/Xan-Cannon.md`
+
+## 2026-12-10 09:21 (local time)
+**Prompt:**
+> please fix the error I see in the code in app.py.
+
+**Summary of response:** Fixed 5 Pylance "reportOptionalMemberAccess" errors in `App.update_settings` and `App._refresh_after_settings`: `self.screen` can be `None`, so the code now copies it to a local variable and checks `isinstance(screen, GameScreen)` before using `paused`, `_paused_remaining`, `pause()`, and `open_pause_menu()`. Behavior is unchanged: Pylance shows no errors, all 187 unit tests pass, and a manual check confirmed that changing settings while paused reopens the game still paused with the menu open. Left uncommitted for review.
+**Files changed:** `app.py`, `prompt-logs/Xan-Cannon.md`
+
+## 2026-12-10 09:47 (local time)
+**Prompt:**
+> do the following:
+>
+> - change the time to 30 seconds/month instead of 1 minute per month
+> - add a tutorial at the beginning the game when launched that requires you to build a residential zone and a road. there should still be the c p and i zones in place with one road.
+> - add a population capactiy based on residential space in your city. allos the user to see pop. capacity vs current pop.
+> - instead of having a label say "building - 10 months" have the zone be a dotted line. and when i click on the building for details, I can see that it is under construction and it will take x amount of months
+
+**Summary of response:** Asked two design questions; the user chose (1) tutorial zone and road built instantly (still paid for, clock paused until done) and (2) the tutorial on every New City. Made a month last 30 seconds. Added a New City tutorial: Main St plus the C, P, and I zones, no homes, and a card in the City To-do List with two checked steps and a "Start the clock" button (`game/tutorial.py`, `--skip-tutorial` testing flag). Added a Housing capacity stat (population vs. capacity, with a fill bar and note). Zones and roads under construction now show a dashed outline instead of a "Building" label; the info card shows "Under construction" or "Expanding" with months left (2D and 3D). Updated spec.md (TUTORIAL section, validation cases 3, 20, 23-25), README.md (text and screenshots), and the tests; added `tests/test_tutorial.py`. All 202 unit tests pass and screenshots of the app's own window were checked. Left uncommitted for review.
+**Files changed:** `app.py`, `game/tutorial.py` (new), `game/state.py`, `game/citymap.py`, `game/construction.py`, `ui/game_screen.py`, `ui/map_2d.py`, `ui/map_iso.py`, `tests/test_tutorial.py` (new), `tests/test_game_screen.py`, `tests/test_map_view.py`, `tests/test_iso.py`, `spec.md`, `README.md`, `docs/screenshots/game-screen.png`, `docs/screenshots/tutorial.png` (new), `prompt-logs/Xan-Cannon.md`
+
+## 2026-12-10 09:47 (local time)
+**Prompt:**
+> run the app
+
+**Summary of response:** Pulled (nothing new) and launched the updated app with `python3 app.py`; it started without errors. An older copy started before the latest changes was still open and was left running in case it had unsaved progress. Changes are still uncommitted for review.
+**Files changed:** `prompt-logs/Xan-Cannon.md`
+
+## 2026-12-10 09:54 (local time)
+**Prompt:**
+> make a 1/2x, 2x, and 3x speed feature located at the top next to the countdown.
+
+**Summary of response:** Added game speed buttons (½×, 1×, 2×, 3×) in the top bar right after the countdown; the selected speed is blue. A month takes 60, 30, 15, or 10 seconds; switching mid-month rescales the time left, pausing still stops the clock, the speed survives a theme change, and new or loaded cities start at 1×. Gave the countdown a fixed width so the buttons don't shift. Updated spec.md (INPUTS, Time, Autosave, SCREENS, validation case 26) and README.md, and added `tests/test_speed.py`. All 208 unit tests pass and a screenshot of the app's own window was checked. Left uncommitted for review.
+**Files changed:** `ui/game_screen.py`, `app.py`, `tests/test_speed.py` (new), `spec.md`, `README.md`, `prompt-logs/Xan-Cannon.md`
+
+## 2026-12-10 09:54 (local time)
+**Prompt:**
+> run app
+
+**Summary of response:** Pulled (nothing new) and launched the latest version with `python3 app.py` (tutorial, housing capacity, dashed construction, speed buttons); it started without errors. Two older copies from earlier launches were still open and were left running. Changes are still uncommitted for review.
+**Files changed:** `prompt-logs/Xan-Cannon.md`
+
+## 2026-12-10 10:14 (local time)
+**Prompt:**
+> commit
+
+**Summary of response:** Pulled (nothing new), reran the unit tests (all 208 pass), then committed and pushed the reviewed work: the app.py Pylance fix, 30-second months, the New City tutorial, the housing capacity stat, dashed construction outlines with months left in the info card, the ½×/1×/2×/3× speed buttons, and the matching spec.md, README.md, screenshot, and test updates.
+**Files changed:** `prompt-logs/Xan-Cannon.md` (plus the files listed in the previous entries, committed now)

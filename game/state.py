@@ -9,7 +9,8 @@ import random
 from dataclasses import dataclass, field
 
 from game import catalog, sim, units
-from game.citymap import CityMap, starter_map
+from game import tutorial as tutorial_steps
+from game.citymap import CityMap, starter_map, tutorial_map
 
 # Starting values from spec.md
 START_POPULATION_MIN = 100        # people
@@ -74,6 +75,10 @@ class GameState:
     projects: list[ConstructionProject] = field(default_factory=list)
     next_asset_id: int = 1
     city_map: CityMap = field(default_factory=CityMap)
+    # New-city tutorial (game/tutorial.py): the clock waits until both steps are done.
+    tutorial_active: bool = False
+    tutorial_residential_done: bool = False
+    tutorial_road_done: bool = False
 
     @property
     def date_text(self):
@@ -86,8 +91,12 @@ def format_date(month_index):
     return f"{MONTH_NAMES[month_index % 12]}, {units.year(year)}"
 
 
-def new_game(rng=None, population=None, budget=None):
+def new_game(rng=None, population=None, budget=None, tutorial=False):
     """Start a new city.
+
+    tutorial=True starts the new-city tutorial: Main St with the commercial,
+    park, and industrial zones, and no homes yet (see game/tutorial.py).
+    Otherwise the city starts as the full starter town.
 
     population and budget override the starting values (used by the
     --population and --budget testing options).
@@ -95,7 +104,7 @@ def new_game(rng=None, population=None, budget=None):
     rng = rng or random.Random()
     if population is None:
         population = rng.randint(START_POPULATION_MIN, START_POPULATION_MAX)
-    city_map = starter_map()
+    city_map = tutorial_map() if tutorial else starter_map()
     state = GameState(
         population=int(population),
         budget=float(START_BUDGET if budget is None else budget),
@@ -113,7 +122,12 @@ def new_game(rng=None, population=None, budget=None):
                 state, kind, build_cost, lifetime, "zone", zone.id,
                 zone.x + zone.w // 2, zone.y + zone.h // 2,
             )
-    state.happiness = sim.current_happiness(state)
+    if tutorial:
+        # Happiness stays at 100% until the tutorial ends (there are no homes
+        # yet); tutorial.finish() then recalculates it.
+        tutorial_steps.start(state)
+    else:
+        state.happiness = sim.current_happiness(state)
     state.population_rate = sim.population_rate(state.happiness)
     return state
 

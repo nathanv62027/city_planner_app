@@ -288,3 +288,16 @@ def starter_map():
     city.add_zone("park", (33 + o, 33 + o, 3, 3))
     city.add_zone("industrial", (40 + o, 33 + o, 4, 4))
     return city
+
+
+def tutorial_map():
+    """The starting town for the new-city tutorial: Main St with the commercial,
+    park, and industrial zones of the starter town, but no homes and no second
+    road. The player builds those in the tutorial."""
+    city = CityMap()
+    o = STARTER_OFFSET
+    city.add_road(20 + o, 32 + o, 44 + o, 32 + o, name="Main St")
+    city.add_zone("commercial", (27 + o, 33 + o, 4, 3))
+    city.add_zone("park", (33 + o, 33 + o, 3, 3))
+    city.add_zone("industrial", (40 + o, 33 + o, 4, 4))
+    return city

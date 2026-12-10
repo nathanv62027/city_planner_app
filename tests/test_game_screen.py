@@ -18,9 +18,11 @@ class GameScreenTests(unittest.TestCase):
         except tk.TclError:
             self.skipTest("no display available")
         self.root.withdraw()
-        from app import App
+        from app import App, parse_args
         self._tmp = tempfile.TemporaryDirectory()
-        self.app = App(self.root, saves_dir=Path(self._tmp.name))
+        # These tests use the full starter town; the tutorial has its own tests.
+        self.app = App(self.root, saves_dir=Path(self._tmp.name),
+                       options=parse_args(["--skip-tutorial"]))
         self.app.show_game()
         self.screen = self.app.screen
 
@@ -298,14 +300,14 @@ class TitleBackgroundTests(unittest.TestCase):
         self.root.destroy()
 
     def test_background_image_loads(self):
-        from app import App
+        from app import App, parse_args
         with tempfile.TemporaryDirectory() as tmp:
             app = App(self.root, saves_dir=Path(tmp))
             self.assertIsNotNone(app.screen._base_image)
             self.assertGreater(app.screen._base_image.width(), 1000)
 
     def test_light_theme_persists_and_title_text_stays_readable(self):
-        from app import App
+        from app import App, parse_args
         from game.saves import DEFAULT_SETTINGS, save_settings
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -339,7 +341,7 @@ class ClockAndStatsTests(unittest.TestCase):
         from app import App, parse_args
         self._tmp = tempfile.TemporaryDirectory()
         self.app = App(self.root, saves_dir=Path(self._tmp.name),
-                       options=parse_args(["--population", "1000"]))
+                       options=parse_args(["--population", "1000", "--skip-tutorial"]))
         self.app.show_game()
         self.screen = self.app.screen
 
@@ -397,8 +399,8 @@ class ClockAndStatsTests(unittest.TestCase):
         self.screen.run_month()
         self.assertFalse((Path(self._tmp.name) / "autosave.json").exists())
 
-    def test_normal_speed_is_60_seconds(self):
-        self.assertEqual(self.screen.seconds_per_month, 60)
+    def test_normal_speed_is_30_seconds(self):
+        self.assertEqual(self.screen.seconds_per_month, 30)
 
     def test_clock_runs_month_when_due(self):
         s = self.screen

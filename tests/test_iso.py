@@ -107,7 +107,7 @@ class IsoMapViewTests(unittest.TestCase):
         self.temp_dir = tempfile.TemporaryDirectory()
         self.app = App(
             self.root, saves_dir=Path(self.temp_dir.name),
-            options=parse_args(["--population", "1000"]),
+            options=parse_args(["--population", "1000", "--skip-tutorial"]),
         )
         self.app.settings["default_map_view"] = "3d"
         self.app.show_game()
@@ -151,8 +151,14 @@ class IsoMapViewTests(unittest.TestCase):
         self.assertTrue(zone_items & building_items)
         self.assertTrue(self.view.canvas.find_withtag(
             f"planned_extension_{zone.id}"))
-        self.assertTrue(labels)
-        self.assertIn("Expanding", self.view.canvas.itemcget(labels[-1], "text"))
+        self.assertFalse(labels)   # no label on the map; the info card shows it
+        self.view.selected = zone
+        self.view.redraw()
+        card_text = " ".join(self.view.canvas.itemcget(i, "text")
+                             for i in self.view.canvas.find_withtag("iso_info_card")
+                             if self.view.canvas.type(i) == "text")
+        self.assertIn("Expanding", card_text)
+        self.assertIn("months left", card_text)
         self.assertEqual(
             sum(residential_building_counts(self.view.city.zones, 1_000).values()), 20)
 
