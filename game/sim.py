@@ -2,14 +2,14 @@
 
 All formulas are plain functions so they can be unit tested. advance_month()
 runs one month of the game: budget, then population, then happiness.
+Taxes, jobs, and demand are in economy.py; borrowing is in bonds.py.
 """
 
 from dataclasses import dataclass
 
-from game import construction, growth
+from game import bonds, construction, economy, growth
 
 # Values from spec.md (starting values, to be tuned during playtesting)
-TAX_PER_RESIDENT = 150           # $ per resident per month
 STAFF_SALARY = 7_000             # $ per staff member per month (about $84,000 per year)
 UPKEEP_RATE = 0.005              # 0.5% of build cost per month
 DISREPAIR_UPKEEP_MULTIPLIER = 2  # upkeep doubles for items in disrepair
@@ -22,14 +22,17 @@ def clamp(value, low, high):
 
 
 def happiness(pct_disrepair=0.0, pct_unserved=0.0, green_bonus=0.0,
-              budget_penalty=0.0, pct_over_capacity=0.0):
+              budget_penalty=0.0, pct_over_capacity=0.0, unemployment_penalty=0.0,
+              tax_effect=0.0):
     """Happiness (%) = 100 − % in disrepair − % of zones without full utilities
-    + green bonus (up to +10%) − negative-budget penalty, then subtract the
+    + green bonus (up to +10%) − negative-budget penalty − unemployment penalty
+    − tax-rate effect (negative below the standard rate), then subtract the
     percent of residents over housing capacity. The result stays between 0% and 100%.
     """
     bonus = clamp(green_bonus, 0.0, GREEN_BONUS_MAX)
     base_happiness = clamp(
-        100.0 - pct_disrepair - pct_unserved + bonus - budget_penalty,
+        100.0 - pct_disrepair - pct_unserved + bonus - budget_penalty
+        - unemployment_penalty - tax_effect,
         0.0, 100.0,
     )
     return clamp(base_happiness - pct_over_capacity, 0.0, 100.0)
@@ -45,9 +48,10 @@ def next_population(population, rate):
     return max(0, round(population * (1 + rate)))
 
 
-def monthly_income(population, happiness_pct):
-    """Population × $150 × (0.5 + 0.5 × Happiness)."""
-    return population * TAX_PER_RESIDENT * (0.5 + 0.5 * happiness_pct / 100.0)
+def monthly_income(state):
+    """Property tax on residents + business tax on filled jobs, at the tax rate
+    (economy.tax_income). There is no floor: an emptying city earns less."""
+    return economy.tax_income(state).total
 
 
 def item_upkeep(build_cost, in_disrepair):
@@ -60,6 +64,11 @@ def monthly_expenses(infrastructure, staff):
     """Upkeep for every infrastructure item + staff salaries."""
     upkeep = sum(item_upkeep(item.build_cost, item.in_disrepair) for item in infrastructure)
     return upkeep + staff * STAFF_SALARY
+
+
+def city_expenses(state):
+    """All monthly spending: upkeep + staff salaries + bond payments."""
+    return monthly_expenses(state.infrastructure, state.staff) + bonds.monthly_payments(state)
 
 
 @dataclass
@@ -113,6 +122,8 @@ def current_happiness(state):
         green_bonus=green_bonus,
         budget_penalty=state.budget_penalty,
         pct_over_capacity=pct_over_capacity,
+        unemployment_penalty=economy.unemployment_penalty(state),
+        tax_effect=economy.tax_happiness_effect(state.tax_rate),
     )
 
 
@@ -139,8 +150,9 @@ def advance_month(state):
     """Run one month. Changes state in place and returns a MonthReport.
 
     Order:
-    1. Budget: income (from the population and happiness at the start of the
-       month) minus expenses. Project costs are paid when a project starts.
+    1. Budget: tax income (from the population and jobs at the start of the
+       month) minus expenses (upkeep, staff, bond payments). Project costs are
+       paid when a project starts.
     2. Population grows or shrinks by the rate set by happiness.
     3. A budget below $0 costs 5 more happiness points each month; the
        penalty clears once the budget is back to $0 or more.
@@ -149,9 +161,10 @@ def advance_month(state):
     old_population = state.population
     old_happiness = state.happiness
 
-    income = monthly_income(state.population, state.happiness)
-    expenses = monthly_expenses(state.infrastructure, state.staff)
+    income = monthly_income(state)
+    expenses = city_expenses(state)
     state.budget += income - expenses
+    bonds.make_payments(state)
     state.last_income = income
     state.last_expenses = expenses
 

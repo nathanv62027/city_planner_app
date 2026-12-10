@@ -347,17 +347,14 @@ class MapView2D:
             self._draw_development_icon(zone, (sx0, sy0, sx1, sy1), color)
 
     def _draw_zone_extension(self, zone, project):
-        c = theme.COLORS
+        """The planned added area: a dashed outline in the zone's color, no fill."""
+        color = theme.COLORS[zone.kind]
         for rect in added_rectangles(zone.rect, project.geometry):
+            sx0, sy0, sx1, sy1 = self._rect_on_screen(rect)
             self.canvas.create_rectangle(
-                *self._rect_on_screen(rect), fill=c["accent"], stipple="gray25",
-                outline="", tags=("map", f"planned_extension_{zone.id}"),
+                sx0 + 1, sy0 + 1, sx1 - 1, sy1 - 1, fill="", outline=color, width=2,
+                dash=CONSTRUCTION_DASH, tags=("map", f"planned_extension_{zone.id}"),
             )
-        self.canvas.create_rectangle(
-            *self._rect_on_screen(project.geometry), fill="",
-            outline=c["accent"], width=2, dash=CONSTRUCTION_DASH,
-            tags=("map", f"planned_extension_{zone.id}"),
-        )
 
     def _draw_development_icon(self, zone, screen_rect, color):
         sx0, sy0, sx1, sy1 = screen_rect
@@ -408,7 +405,7 @@ class MapView2D:
         Goes below it instead when there's no room above."""
         c, canvas = theme.COLORS, self.canvas
         sx0, sy0, sx1, sy1 = screen_rect
-        w, _h = self._canvas_size()
+        w, h = self._canvas_size()
         if isinstance(item, Zone):
             text = f"{ZONE_NAMES[item.kind]}  •  {units.acres(item.acres)}"
         else:
@@ -421,15 +418,33 @@ class MapView2D:
                                        tags=("map", "info_card"))
         bx0, by0, bx1, by1 = canvas.bbox(text_item)
         card_w, card_h = bx1 - bx0 + 2 * CARD_PAD_X, by1 - by0 + 2 * CARD_PAD_Y
-        cx = min(max((sx0 + sx1) / 2, card_w / 2 + MARGIN), w - card_w / 2 - MARGIN)
         above = sy0 - CARD_GAP - card_h >= MARGIN
+        top = sy0 - CARD_GAP - card_h if above else sy1 + CARD_GAP
+        # Keep the card clear of the tool palette (bottom-left) and the zoom
+        # buttons (bottom-right), which sit on top of the canvas.
+        # Both are pinned MARGIN pixels from the bottom corners, so their boxes
+        # follow from the canvas size and their requested sizes.
+        left, right = MARGIN, w - MARGIN
+        for widget, side in ((self.toolbar, "left"), (getattr(self, "zoom_box", None), "right")):
+            if widget is None:
+                continue
+            widget_w, widget_h = widget.winfo_reqwidth(), widget.winfo_reqheight()
+            if top + card_h > h - MARGIN - widget_h and top < h - MARGIN:
+                if side == "left":
+                    left = max(left, MARGIN + widget_w + MARGIN)
+                else:
+                    right = min(right, w - MARGIN - widget_w - MARGIN)
+        center_x = (sx0 + sx1) / 2
+        cx = min(max(center_x, left + card_w / 2), right - card_w / 2)
+        if right - left < card_w:
+            cx = (left + right) / 2 if right > left else center_x
+        # The pointer stays over the item, inside the card's width.
+        tip_x = min(max(center_x, cx - card_w / 2 + 10), cx + card_w / 2 - 10)
         if above:
-            top = sy0 - CARD_GAP - card_h
-            tip = (cx, sy0 - 4)
+            tip = (tip_x, sy0 - 4)
             base_y = top + card_h
         else:
-            top = sy1 + CARD_GAP
-            tip = (cx, sy1 + 4)
+            tip = (tip_x, sy1 + 4)
             base_y = top
         canvas.create_polygon(tip[0], tip[1], tip[0] - 6, base_y, tip[0] + 6, base_y,
                               fill=c["panel"], outline=c["border"], tags=("map", "info_card"))

@@ -3,7 +3,7 @@
 import tkinter as tk
 
 from ui import theme
-from ui.widgets import FlatButton
+from ui.widgets import FlatButton, center_window
 
 
 class SettingsDialog(tk.Toplevel):
@@ -15,6 +15,7 @@ class SettingsDialog(tk.Toplevel):
         self.resizable(False, False)
         self.transient(parent)
         self.grab_set()
+        center_window(self)
         self.protocol("WM_DELETE_WINDOW", self.destroy)
 
         c = theme.COLORS

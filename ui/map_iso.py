@@ -4,7 +4,7 @@ import math
 import tkinter as tk
 
 from game import units
-from game.citymap import ZONE_INITIALS, ZONE_NAMES, Road, Zone
+from game.citymap import ZONE_NAMES, Road, Zone
 from ui import theme
 from ui.map_2d import (
     COMPASS_RADIUS, DEFAULT_SCALE, KEY_PAN_STEP, MARGIN, MAX_SCALE, MIN_SCALE,
@@ -305,14 +305,6 @@ class MapViewIso:
                 key=lambda item: (item[0], item[1], item[3], item[4])):
             self._draw_building(zone, x, y, count, index)
 
-        for zone in ordered_zones:
-            center = self.cell_to_screen(zone.x + zone.w / 2, zone.y + zone.h / 2)
-            self.canvas.create_text(
-                center[0], center[1] + 2, text=ZONE_INITIALS[zone.kind],
-                fill=c[zone.kind], font=theme.font(9, "bold"),
-                tags=("map", f"zone:{zone.id}"),
-            )
-
         if self.selected is not None:
             self._draw_selection()
         self._draw_hud()
@@ -364,36 +356,32 @@ class MapViewIso:
             and project.is_extension and project.geometry is not None
         ), None)
 
-    def _draw_zone_extension(self, zone, project):
-        c = theme.COLORS
-        for rect in added_rectangles(zone.rect, project.geometry):
-            x, y, width, height = rect
-            points = [
-                self.cell_to_screen(x, y),
-                self.cell_to_screen(x + width, y),
-                self.cell_to_screen(x + width, y + height),
-                self.cell_to_screen(x, y + height),
-            ]
-            self.canvas.create_polygon(
-                *[coordinate for point in points for coordinate in point],
-                fill=c["accent"], stipple="gray25", outline="",
-                tags=("map", f"zone:{zone.id}", f"planned_extension_{zone.id}"),
-            )
-        x, y, width, height = project.geometry
-        points = [
+    def _rect_points(self, rect):
+        """Screen points of a grid rectangle (x, y, w, h), flattened for a polygon."""
+        x, y, width, height = rect
+        corners = (
             self.cell_to_screen(x, y),
             self.cell_to_screen(x + width, y),
             self.cell_to_screen(x + width, y + height),
             self.cell_to_screen(x, y + height),
-        ]
-        self.canvas.create_polygon(
-            *[coordinate for point in points for coordinate in point],
-            fill="", outline=c["accent"], dash=CONSTRUCTION_DASH, width=2,
-            tags=("map", f"zone:{zone.id}", f"planned_extension_{zone.id}"),
         )
+        return [coordinate for point in corners for coordinate in point]
+
+    def _draw_zone_extension(self, zone, project):
+        """The planned added area: a dashed outline in the zone's color, no fill."""
+        color = theme.COLORS[zone.kind]
+        for rect in added_rectangles(zone.rect, project.geometry):
+            self.canvas.create_polygon(
+                *self._rect_points(rect), fill="", outline=color,
+                dash=CONSTRUCTION_DASH, width=2,
+                tags=("map", f"zone:{zone.id}", f"planned_extension_{zone.id}"),
+            )
 
     def _draw_building(self, zone, x, y, building_count, index):
         c = theme.COLORS
+        if zone.kind == "park":
+            self._draw_tree(zone, x, y)
+            return
         stories = building_stories(zone, index)
         _count, columns, rows = building_layout(zone, building_count)
         cell_width = zone.w / columns
@@ -427,15 +415,40 @@ class MapViewIso:
             tags=("map", f"zone:{zone.id}", "building"),
         )
 
-    def _draw_road(self, road):
-        start = self.cell_to_screen(road.x1 + 0.5, road.y1 + 0.5)
-        end = self.cell_to_screen(road.x2 + 0.5, road.y2 + 0.5)
-        color = theme.COLORS["panel_alt"] if road.under_construction else theme.COLORS["road"]
-        if any(need.target_type == "road" and need.target_id == road.id for need in self.needs):
-            color = theme.COLORS["bad"]
+    def _draw_tree(self, zone, x, y):
+        """A simple park tree: a short trunk under a round canopy."""
+        c = theme.COLORS
+        base_x, base_y = self.cell_to_screen(x, y)
+        radius = max(2.0, self.scale * 0.22)
+        trunk = radius * 1.1
         self.canvas.create_line(
-            *start, *end, fill=color, width=max(2, self.scale * 0.18),
-            dash=CONSTRUCTION_DASH if road.under_construction else (),
+            base_x, base_y, base_x, base_y - trunk, fill=theme.blend("#8b6b4a", c["land"], 0.2),
+            width=max(1, radius * 0.35), tags=("map", f"zone:{zone.id}", "building", "tree"),
+        )
+        canopy = theme.blend(c["park"], "#ffffff", 0.18)
+        self.canvas.create_oval(
+            base_x - radius, base_y - trunk - radius * 1.6,
+            base_x + radius, base_y - trunk + radius * 0.4,
+            fill=canopy, outline=theme.blend(canopy, "#000000", 0.35),
+            tags=("map", f"zone:{zone.id}", "building", "tree"),
+        )
+
+    def _draw_road(self, road):
+        """Roads fill their whole cells (like the 2D view), so crossings and
+        roads that meet end to end join with no gaps."""
+        c = theme.COLORS
+        color = c["road"]
+        if any(need.target_type == "road" and need.target_id == road.id for need in self.needs):
+            color = c["bad"]
+        if road.under_construction:
+            self.canvas.create_polygon(
+                *self._rect_points(road.rect), fill=theme.blend(color, c["land"], 0.8),
+                outline=color, width=2, dash=CONSTRUCTION_DASH,
+                tags=("map", f"road:{road.id}", "road_surface", "under_construction"),
+            )
+            return
+        self.canvas.create_polygon(
+            *self._rect_points(road.rect), fill=color, outline=color, width=1,
             tags=("map", f"road:{road.id}", "road_surface"),
         )
 
@@ -457,7 +470,8 @@ class MapViewIso:
                 f"{units.development_level(level)} · {story_label}"
             )
             status = construction_status(self.selected, self.projects_provider())
-            if self.selected.under_construction and not status.startswith("Expanding"):
+            if self.selected.kind == "park" or (
+                    self.selected.under_construction and not status.startswith("Expanding")):
                 label = f"{ZONE_NAMES[self.selected.kind]} · {units.acres(self.selected.acres)}"
             if status:
                 label += f"\n{status}"
@@ -467,11 +481,9 @@ class MapViewIso:
             )
             anchor = (anchor[0], anchor[1] - STORIES_BY_LEVEL[level] * self.scale * 0.12 - 12)
         else:
-            start = self.cell_to_screen(self.selected.x1 + 0.5, self.selected.y1 + 0.5)
-            end = self.cell_to_screen(self.selected.x2 + 0.5, self.selected.y2 + 0.5)
-            self.canvas.create_line(
-                *start, *end, fill=c["accent"], width=max(4, self.scale * 0.24),
-                tags=("map", "selection"),
+            self.canvas.create_polygon(
+                *self._rect_points(self.selected.rect), fill="", outline=c["accent"],
+                width=3, tags=("map", "selection"),
             )
             label = f"{self.selected.name} · {units.miles(self.selected.miles)}"
             status = construction_status(self.selected, self.projects_provider())

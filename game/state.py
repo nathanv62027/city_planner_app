@@ -10,13 +10,14 @@ from dataclasses import dataclass, field
 
 from game import catalog, sim, units
 from game import tutorial as tutorial_steps
+from game.bonds import Bond
 from game.citymap import CityMap, starter_map, tutorial_map
 
 # Starting values from spec.md
 START_POPULATION_MIN = 100        # people
 START_POPULATION_MAX = 1_000      # people
 START_HAPPINESS = 100.0           # %
-START_BUDGET = 25_000_000         # US dollars
+START_BUDGET = 8_000_000          # US dollars
 
 MONTH_NAMES = [
     "January", "February", "March", "April", "May", "June",
@@ -75,6 +76,8 @@ class GameState:
     projects: list[ConstructionProject] = field(default_factory=list)
     next_asset_id: int = 1
     city_map: CityMap = field(default_factory=CityMap)
+    tax_rate: int = 100                    # % of the standard tax rate (50-150)
+    bonds: list[Bond] = field(default_factory=list)   # municipal bonds being repaid
     # New-city tutorial (game/tutorial.py): the clock waits until both steps are done.
     tutorial_active: bool = False
     tutorial_residential_done: bool = False

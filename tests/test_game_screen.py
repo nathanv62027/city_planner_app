@@ -45,6 +45,25 @@ class GameScreenTests(unittest.TestCase):
                             panel.canvas.find_withtag("rounded_panel")[0], "smooth")),
                 )
 
+    def test_left_panel_is_titled_city_actions(self):
+        def texts(widget):
+            found = [widget.cget("text")] if isinstance(widget, tk.Label) else []
+            for child in widget.winfo_children():
+                found += texts(child)
+            return found
+        self.assertIn("City Actions", texts(self.screen.todo_panel))
+        self.assertIn("City Actions", texts(self.screen.todo_preview))
+        self.assertNotIn("City To-do List", texts(self.screen))
+
+    def test_task_list_scrollbar_hides_when_tasks_fit(self):
+        s = self.screen
+        s._on_todo_scroll_set("0.0", "1.0")
+        self.assertFalse(s.todo_scrollbar.winfo_manager())
+        s._on_todo_scroll_set("0.0", "0.5")
+        self.assertEqual(s.todo_scrollbar.winfo_manager(), "pack")
+        s._on_todo_scroll_set("0.0", "1.0")
+        self.assertFalse(s.todo_scrollbar.winfo_manager())
+
     def map_weight(self):
         return int(self.screen.body.columnconfigure(1)["weight"])
 
@@ -273,7 +292,7 @@ class GameScreenTests(unittest.TestCase):
 
         self.assertFalse(result)
         self.assertEqual(zone.rect, old_rect)
-        self.assertEqual(state.budget, 25_000_000 - initial_build.cost)
+        self.assertEqual(state.budget, 8_000_000 - initial_build.cost)
         proposal.assert_not_called()
         warning.assert_called_once()
         self.assertIn("already has a project under construction",
@@ -351,11 +370,13 @@ class ClockAndStatsTests(unittest.TestCase):
 
     def test_new_city_stats_have_units(self):
         s = self.screen
-        self.assertEqual(s.stat_values["budget"]["text"], "$25,000,000")
+        self.assertEqual(s.stat_values["budget"]["text"], "$8,000,000")
         self.assertEqual(s.stat_values["happiness"]["text"], "100%")
         self.assertEqual(s.stat_values["population"]["text"], "1,000 people")
         self.assertEqual(s.stat_values["rate"]["text"], "+5.0% per month")
-        self.assertEqual(s.stat_values["income"]["text"], "$150,000 per month")
+        self.assertEqual(s.stat_values["income"]["text"], "$83,000 per month")
+        self.assertEqual(s.stat_values["jobs"]["text"], "500 of 504 jobs filled")
+        self.assertEqual(s.stat_values["debt"]["text"], "$0")
         self.assertEqual(s.stat_values["expenses"]["text"], "$85,188 per month")
         self.assertEqual(s.stat_values["tier"]["text"], "Village")
         self.assertEqual(s.stat_values["staff"]["text"], "0 staff members")
@@ -385,7 +406,7 @@ class ClockAndStatsTests(unittest.TestCase):
         s = self.screen
         s.run_month()
         self.assertEqual(s.date_label["text"], "February, Year 1")
-        self.assertEqual(s.stat_values["budget"]["text"], "$25,064,812")
+        self.assertEqual(s.stat_values["budget"]["text"], "$7,997,812")
         self.assertEqual(s.stat_values["population"]["text"], "1,050 people")
 
     def test_autosaves_every_twelve_months(self):
@@ -416,7 +437,7 @@ class ClockAndStatsTests(unittest.TestCase):
         s._month_deadline = 0
         s._clock_tick()
         self.assertEqual(s.state.month_index, 0)
-        self.assertEqual(s.stat_values["budget"]["text"], "$25,000,000")
+        self.assertEqual(s.stat_values["budget"]["text"], "$8,000,000")
 
     def test_resume_keeps_time_left(self):
         s = self.screen

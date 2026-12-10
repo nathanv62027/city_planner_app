@@ -5,7 +5,7 @@ import tkinter as tk
 from game import units
 from ui import theme
 from ui.tooltips import bind_term_tooltip
-from ui.widgets import FlatButton
+from ui.widgets import FlatButton, center_window
 
 
 def choose_project(parent, title, prompt, options, budget, staff):
@@ -17,6 +17,7 @@ def choose_project(parent, title, prompt, options, budget, staff):
     window.resizable(False, False)
     window.transient(parent.winfo_toplevel())
     window.grab_set()
+    center_window(window)
     tk.Label(window, text=prompt, font=theme.font(12), bg=c["bg"], fg=c["text"],
              justify="left", wraplength=420).pack(
                  fill="x", padx=theme.PAD, pady=(theme.PAD, theme.PAD_SMALL))

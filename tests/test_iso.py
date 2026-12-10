@@ -178,19 +178,56 @@ class IsoMapViewTests(unittest.TestCase):
         self.assertEqual(self.view.population, 1_200)
         self.assertEqual(residential_count(), 24)
 
-    def test_residential_label_stays_above_buildings(self):
-        zone = next(zone for zone in self.view.city.zones if zone.kind == "residential")
-        zone_items = self.view.canvas.find_withtag(f"zone:{zone.id}")
-        label = next(
-            item for item in zone_items
-            if self.view.canvas.type(item) == "text"
-            and self.view.canvas.itemcget(item, "text") == "R"
-        )
-        building_items = set(self.view.canvas.find_withtag("building"))
-        zone_buildings = building_items & set(zone_items)
+    def test_3d_view_has_no_zone_letters(self):
+        canvas = self.view.canvas
+        letters = [item for zone in self.view.city.zones
+                   for item in canvas.find_withtag(f"zone:{zone.id}")
+                   if canvas.type(item) == "text"]
+        self.assertEqual(letters, [])
+        self.assertTrue(canvas.find_withtag("building"))
 
-        self.assertTrue(zone_buildings)
-        self.assertGreater(label, max(zone_buildings))
+    def test_parks_show_trees_not_buildings(self):
+        park = next(zone for zone in self.view.city.zones if zone.kind == "park")
+        items = set(self.view.canvas.find_withtag(f"zone:{park.id}"))
+        self.assertTrue(items & set(self.view.canvas.find_withtag("tree")))
+
+    def road_cells(self, road):
+        """Screen outline of a road (a filled polygon over its whole cells)."""
+        item = next(i for i in self.view.canvas.find_withtag(f"road:{road.id}")
+                    if "road_surface" in self.view.canvas.gettags(i))
+        self.assertEqual(self.view.canvas.type(item), "polygon")
+        return self.view.canvas.coords(item)
+
+    def test_roads_fill_their_cells_and_connect(self):
+        city = self.view.city
+        main = next(road for road in city.roads if road.name == "Main St")
+        # A side street that starts right at Main St's north edge (a T junction).
+        side = city.add_road(main.x1 + 2, main.y1 - 5, main.x1 + 2, main.y1 - 1)
+        self.view.redraw()
+        coords = self.road_cells(side)
+        # The side street's south edge is the same screen line as Main St's north edge.
+        south_left = self.view.cell_to_screen(side.x1 + 1, side.y2 + 1)
+        main_north = self.view.cell_to_screen(side.x1 + 1, main.y1)
+        self.assertEqual(south_left, main_north)
+        self.assertIn(round(south_left[0], 3), [round(v, 3) for v in coords[0::2]])
+        # Main St covers its full width (one cell), not a thin center line.
+        main_coords = self.road_cells(main)
+        expected = self.view.cell_to_screen(main.x1, main.y1)
+        self.assertAlmostEqual(main_coords[0], expected[0])
+        self.assertAlmostEqual(main_coords[1], expected[1])
+
+    def test_zone_expansion_is_a_dashed_outline_with_no_fill(self):
+        from game import catalog, construction
+        zone = next(zone for zone in self.view.city.zones if zone.kind == "residential")
+        construction.start_project(
+            self.app.state, catalog.zone_option(zone.kind, 2.5), "zone", zone.id,
+            zone.x, zone.y, geometry=[zone.x, zone.y, zone.w + 1, zone.h], is_extension=True)
+        self.view.redraw()
+        items = self.view.canvas.find_withtag(f"planned_extension_{zone.id}")
+        self.assertTrue(items)
+        for item in items:
+            self.assertEqual(self.view.canvas.itemcget(item, "fill"), "")
+            self.assertTrue(self.view.canvas.itemcget(item, "dash"))
 
     def test_redraw_renders_many_zones(self):
         zones = []

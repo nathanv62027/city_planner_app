@@ -1,6 +1,6 @@
 """In-game screen (spec.md: SCREENS).
 
-Layout: a top bar, then three columns: to-do list (1/4 width), city map
+Layout: a top bar, then three columns: city actions (1/4 width), city map
 (1/2 width), and city statistics (1/4 width).
 
 Either side panel can be collapsed to give the map more room. A collapsed
@@ -17,21 +17,28 @@ import time
 import tkinter as tk
 from tkinter import messagebox
 
-from game import catalog, construction, growth, sim, todo, tutorial, units
+from game import bonds, catalog, construction, economy, growth, sim, todo, tutorial, units
 from game.citymap import RESIDENTS_PER_CELL
 from game.citymap import CELL_ACRES, CELL_MILES
 from ui import theme
 from ui.map_2d import MapView2D
 from ui.map_iso import MapViewIso
+from ui.bond_dialog import choose_bond
 from ui.project_dialog import choose_project
 from ui.tooltips import bind_term_tooltip
-from ui.widgets import FlatButton, RoundedPanel
+from ui.widgets import FlatButton, RoundedPanel, ScrollArea, center_window, dark_scrollbar
 
 TOP_BAR_HEIGHT = 52     # pixels
 CAPACITY_BAR_HEIGHT = 6  # pixels
 # Game speed buttons in the top bar: (speed multiplier, label). At 2x a month
 # takes half as long (15 seconds instead of 30).
 GAME_SPEEDS = [(0.5, "½×"), (1, "1×"), (2, "2×"), (3, "3×")]
+# Stats with a small explanation line under the value.
+STAT_NOTES = ("jobs", "income", "expenses", "debt")
+# RCI demand meter rows: (zone kind, label).
+DEMAND_ROWS = [("residential", "Homes (R)"), ("commercial", "Shops (C)"),
+               ("industrial", "Industry (I)")]
+DEMAND_BAR_HEIGHT = 8   # pixels
 PREVIEW_MARGIN = 12     # pixels between a preview card and the map edge
 PREVIEW_WIDTH = 240     # pixels
 CLOCK_TICK_MS = 200     # milliseconds between clock checks
@@ -42,9 +49,12 @@ STAT_ROWS = [
     ("happiness", "Happiness"),
     ("population", "Population"),
     ("capacity", "Housing capacity"),
+    ("jobs", "Jobs"),
+    ("demand", "Demand"),
     ("rate", "Population growth rate"),
     ("income", "Monthly income"),
     ("expenses", "Monthly expenses"),
+    ("debt", "Debt"),
     ("tier", "City tier"),
     ("staff", "Public works staff"),
 ]
@@ -142,7 +152,7 @@ class GameScreen(tk.Frame):
 
         # To-do list (left). The arrow collapses it toward the left edge.
         self.todo_panel, self.todo_collapse_button = self._panel(
-            "City To-do List", ARROW_LEFT, self.collapse_todo, button_side="right")
+            "City Actions", ARROW_LEFT, self.collapse_todo, button_side="right")
         todo_content = self.todo_panel.content
         self.todo_actions = tk.Frame(todo_content, bg=theme.COLORS["panel"])
         self.todo_actions.pack(fill="x", padx=theme.PAD, pady=(0, theme.PAD_SMALL))
@@ -159,12 +169,14 @@ class GameScreen(tk.Frame):
             fg=theme.COLORS["text_muted"], anchor="w",
         )
         self.staff_summary.pack(fill="x", padx=theme.PAD, pady=(0, theme.PAD_SMALL))
+        self.staff_summary.configure(justify="left")
+        todo_content.bind("<Configure>", lambda e: self.staff_summary.configure(
+            wraplength=max(e.width - 2 * theme.PAD - 4, 80)), add="+")
+        self._build_budget_tools(todo_content)
         self.todo_canvas = tk.Canvas(
             todo_content, bg=theme.COLORS["panel"], highlightthickness=0)
-        self.todo_scrollbar = tk.Scrollbar(
-            todo_content, orient="vertical", command=self.todo_canvas.yview)
-        self.todo_canvas.configure(yscrollcommand=self.todo_scrollbar.set)
-        self.todo_scrollbar.pack(side="right", fill="y")
+        self.todo_scrollbar = dark_scrollbar(todo_content, self.todo_canvas.yview)
+        self.todo_canvas.configure(yscrollcommand=self._on_todo_scroll_set)
         self.todo_canvas.pack(side="left", fill="both", expand=True)
         self.todo_items = tk.Frame(self.todo_canvas, bg=theme.COLORS["panel"])
         self.todo_window = self.todo_canvas.create_window(
@@ -195,19 +207,158 @@ class GameScreen(tk.Frame):
         # Statistics (right). The arrow collapses it toward the right edge.
         self.stats_panel, self.stats_collapse_button = self._panel(
             "City Statistics", ARROW_RIGHT, self.collapse_stats, button_side="left")
-        stats_content = self.stats_panel.content
+        # The list of stats scrolls when it is taller than the window.
+        self.stats_scroll = ScrollArea(self.stats_panel.content, bg=c["panel"])
+        self.stats_scroll.pack(fill="both", expand=True, pady=(0, theme.PAD_SMALL))
+        stats_content = self.stats_scroll.inner
         self.stat_values = {}
+        self.stat_notes = {}
         for key, label in STAT_ROWS:
             row = tk.Frame(stats_content, bg=c["panel_alt"])
             row.pack(fill="x", padx=theme.PAD, pady=3)
-            tk.Label(row, text=label, font=theme.font(11), bg=c["panel_alt"],
-                     fg=c["text_muted"], anchor="w").pack(fill="x", padx=theme.PAD_SMALL, pady=(6, 0))
-            value = tk.Label(row, text=NO_VALUE, font=theme.font(16, "bold"), bg=c["panel_alt"],
+            title = tk.Label(row, text=label, font=theme.font(11), bg=c["panel_alt"],
+                             fg=c["text_muted"], anchor="w")
+            title.pack(fill="x", padx=theme.PAD_SMALL, pady=(6, 0))
+            if key == "demand":
+                bind_term_tooltip(title, "demand")
+                self._build_demand_meter(row)
+                continue
+            value = tk.Label(row, text=NO_VALUE, font=theme.font(15, "bold"), bg=c["panel_alt"],
                              fg=c["text"], anchor="w")
             value.pack(fill="x", padx=theme.PAD_SMALL, pady=(0, 6))
             self.stat_values[key] = value
             if key == "capacity":
                 self._build_capacity_bar(row)
+            elif key in STAT_NOTES:
+                self.stat_notes[key] = self._wrapping_note(row)
+            if key in ("jobs", "debt"):
+                bind_term_tooltip(title, {"jobs": "unemployment", "debt": "municipal bond"}[key])
+
+    def _on_todo_scroll_set(self, first, last):
+        """Show the task list's scrollbar only when the tasks don't all fit."""
+        if float(first) <= 0.0 and float(last) >= 1.0:
+            self.todo_scrollbar.pack_forget()
+        elif not self.todo_scrollbar.winfo_manager():
+            self.todo_scrollbar.pack(side="right", fill="y", before=self.todo_canvas)
+        self.todo_scrollbar.set(first, last)
+
+    def _build_budget_tools(self, parent):
+        """Tax rate (− / +) and borrowing with a bond, under the staff buttons."""
+        c = theme.COLORS
+        tools = tk.Frame(parent, bg=c["panel"])
+        tools.pack(fill="x", padx=theme.PAD, pady=(0, theme.PAD_SMALL))
+        tax_row = tk.Frame(tools, bg=c["panel"])
+        tax_row.pack(fill="x")
+        tax_title = tk.Label(tax_row, text="Tax rate", font=theme.font(11, "bold"),
+                             bg=c["panel"], fg=c["text"])
+        tax_title.pack(side="left")
+        bind_term_tooltip(tax_title, "tax rate")
+        self.tax_up_button = FlatButton(tax_row, "+", command=lambda: self.change_tax_rate(1),
+                                        primary=False, size=11)
+        self.tax_up_button.configure(padx=8, pady=0)
+        self.tax_up_button.pack(side="right")
+        self.tax_value = tk.Label(tax_row, text="", font=theme.font(11, "bold"), width=5,
+                                  bg=c["panel"], fg=c["text"])
+        self.tax_value.pack(side="right")
+        self.tax_down_button = FlatButton(tax_row, "−", command=lambda: self.change_tax_rate(-1),
+                                          primary=False, size=11)
+        self.tax_down_button.configure(padx=8, pady=0)
+        self.tax_down_button.pack(side="right")
+        self.tax_note = tk.Label(tools, text="", font=theme.font(10), bg=c["panel"],
+                                 fg=c["text_muted"], anchor="w", justify="left")
+        self.tax_note.pack(fill="x", pady=(2, 4))
+        tools.bind("<Configure>", lambda e: self.tax_note.configure(
+            wraplength=max(e.width - 4, 80)), add="+")
+        self.bond_button = FlatButton(tools, "Borrow with a bond…", command=self.open_bond_dialog,
+                                      primary=False, size=10)
+        self.bond_button.pack(fill="x")
+        bind_term_tooltip(self.bond_button, "municipal bond")
+
+    def _refresh_budget_tools(self):
+        s = self.state
+        self.tax_value.configure(text=units.percent(s.tax_rate))
+        effect = economy.tax_happiness_effect(s.tax_rate)
+        if effect > 0:
+            note = f"Above standard: happiness −{effect:g} points (slower growth)"
+        elif effect < 0:
+            note = f"Below standard: happiness +{-effect:g} points (faster growth)"
+        else:
+            note = "Standard rate: no effect on happiness"
+        self.tax_note.configure(text=note)
+        self.tax_down_button.set_enabled(s.tax_rate > economy.TAX_RATE_MIN)
+        self.tax_up_button.set_enabled(s.tax_rate < economy.TAX_RATE_MAX)
+
+    def change_tax_rate(self, steps):
+        """Raise (+1) or lower (−1) the tax rate by one step (5%)."""
+        self.set_tax_rate(self.state.tax_rate + steps * economy.TAX_RATE_STEP)
+
+    def set_tax_rate(self, rate):
+        self.state.tax_rate = economy.clamp_tax_rate(rate)
+        self.refresh_stats()
+
+    def select_bond(self):
+        return choose_bond(self, self.state)
+
+    def open_bond_dialog(self):
+        """Ask which bond to take; borrowing adds the money to the budget now."""
+        choice = self.select_bond()
+        if choice is None:
+            return None
+        bond = bonds.issue_bond(self.state, *choice)
+        if bond is None:
+            messagebox.showwarning("Bond not issued",
+                                   "That bond would go over the city's debt limit.", parent=self)
+        self.refresh_stats()
+        return bond
+
+    def _wrapping_note(self, row):
+        """A small muted line under a stat value that wraps to the row's width."""
+        c = theme.COLORS
+        note = tk.Label(row, text="", font=theme.font(10), bg=c["panel_alt"],
+                        fg=c["text_muted"], anchor="w", justify="left")
+        note.pack(fill="x", padx=theme.PAD_SMALL, pady=(0, 6))
+        row.bind("<Configure>", lambda e: note.configure(
+            wraplength=max(e.width - 2 * theme.PAD_SMALL - 4, 80)), add="+")
+        return note
+
+    def _build_demand_meter(self, row):
+        """The RCI meter: what the city needs more of (bar to the right) or has
+        too much of (bar to the left)."""
+        c = theme.COLORS
+        self.demand_bars = {}
+        self.demand_levels = {}
+        self._demand_values = {kind: 0.0 for kind, _label in DEMAND_ROWS}
+        for kind, label in DEMAND_ROWS:
+            line = tk.Frame(row, bg=c["panel_alt"])
+            line.pack(fill="x", padx=theme.PAD_SMALL, pady=1)
+            tk.Label(line, text=label, font=theme.font(10, "bold"), bg=c["panel_alt"],
+                     fg=c[kind] if kind != "park" else c["text"], width=10,
+                     anchor="w").pack(side="left")
+            level = tk.Label(line, text="", font=theme.font(10), bg=c["panel_alt"],
+                             fg=c["text_muted"], width=9, anchor="e")
+            level.pack(side="right")
+            bar = tk.Canvas(line, height=DEMAND_BAR_HEIGHT, bg=c["land"], highlightthickness=0)
+            bar.pack(side="left", fill="x", expand=True, padx=4)
+            bar.bind("<Configure>", lambda _e, k=kind: self._draw_demand_bar(k))
+            self.demand_bars[kind] = bar
+            self.demand_levels[kind] = level
+        tk.Frame(row, bg=c["panel_alt"], height=6).pack()
+
+    def _draw_demand_bar(self, kind):
+        c = theme.COLORS
+        bar = self.demand_bars[kind]
+        bar.delete("all")
+        width = bar.winfo_width()
+        if width <= 1:
+            return
+        middle = width / 2
+        value = self._demand_values[kind]
+        end = middle + value * middle
+        color = c["good"] if value > 0 else c["text_muted"]
+        if abs(value) > 0.01:
+            bar.create_rectangle(min(middle, end), 0, max(middle, end), DEMAND_BAR_HEIGHT,
+                                 fill=color, outline="")
+        bar.create_line(middle, 0, middle, DEMAND_BAR_HEIGHT, fill=c["text_muted"])
 
     def _build_capacity_bar(self, row):
         """A thin bar under the housing capacity: how full the city's homes are."""
@@ -295,7 +446,7 @@ class GameScreen(tk.Frame):
         card_bg = c["panel_alt"]
 
         # To-do preview: the main task and how many tasks are waiting.
-        self.todo_preview = self._preview_card("City To-do List", ARROW_RIGHT)
+        self.todo_preview = self._preview_card("City Actions", ARROW_RIGHT)
         self.todo_preview_task = tk.Label(self.todo_preview, font=theme.font(12, "bold"), bg=card_bg,
                                           fg=c["text"], anchor="w", justify="left",
                                           wraplength=PREVIEW_WIDTH - 2 * theme.PAD)
@@ -342,7 +493,7 @@ class GameScreen(tk.Frame):
 
     # New-city tutorial (spec.md: TUTORIAL) ------------------------------------
     def _build_tutorial_card(self):
-        """A card at the top of the City To-do List with the tutorial steps.
+        """A card at the top of the City Actions panel with the tutorial steps.
         (When the panel is collapsed, its preview card shows the current step.)"""
         c = theme.COLORS
         bg = c["panel_alt"]
@@ -484,14 +635,31 @@ class GameScreen(tk.Frame):
         self._refresh_capacity()
         rate_color = c["good"] if s.population_rate > 0 else c["bad"] if s.population_rate < 0 else None
         self.set_stat("rate", units.rate_per_month(s.population_rate), rate_color)
-        # Before the first month runs, show what this month will bring.
-        if s.month_index == 0:
-            income = sim.monthly_income(s.population, s.happiness)
-            expenses = sim.monthly_expenses(s.infrastructure, s.staff)
-        else:
-            income, expenses = s.last_income, s.last_expenses
-        self.set_stat("income", units.money_per_month(income))
-        self.set_stat("expenses", units.money_per_month(expenses))
+        self._refresh_jobs_and_demand()
+        # Income and expenses: what next month will bring at today's numbers.
+        taxes = economy.tax_income(s)
+        upkeep = sim.monthly_expenses(s.infrastructure, 0)
+        salaries = s.staff * sim.STAFF_SALARY
+        payments = bonds.monthly_payments(s)
+        self.set_stat("income", units.money_per_month(taxes.total))
+        self.stat_notes["income"].configure(
+            text=f"Homes (property tax): {units.money(taxes.property_tax)}\n"
+                 f"Jobs (business tax): {units.money(taxes.business_tax)}\n"
+                 f"Tax rate: {units.percent(s.tax_rate)} of standard")
+        expenses = upkeep + salaries + payments
+        self.set_stat("expenses", units.money_per_month(expenses),
+                      c["bad"] if expenses > taxes.total else None)
+        expense_lines = [f"Upkeep: {units.money(upkeep)}", f"Staff: {units.money(salaries)}"]
+        if payments:
+            expense_lines.append(f"Bond payments: {units.money(payments)}")
+        self.stat_notes["expenses"].configure(text="\n".join(expense_lines))
+        owed = bonds.debt_owed(s)
+        self.set_stat("debt", units.money(owed))
+        self.stat_notes["debt"].configure(
+            text=(f"{units.count(len(s.bonds), 'bond', 'bonds')}  •  "
+                  f"{units.money_per_month(payments)}\n" if s.bonds else "No bonds\n")
+                 + f"Debt limit: {units.money(bonds.debt_limit(s))}")
+        self._refresh_budget_tools()
         self.set_stat("tier", growth.city_tier(s.population))
         self.set_stat("staff", units.count(s.staff, "staff member", "staff members"))
         self.staff_summary.configure(
@@ -521,6 +689,34 @@ class GameScreen(tk.Frame):
         self._capacity_color = c["bad"] if over else c["accent"]
         self.capacity_note.configure(text=note, fg=c["bad"] if over else c["text_muted"])
         self._draw_capacity_bar()
+
+    def _refresh_jobs_and_demand(self):
+        """Jobs filled vs. jobs available, unemployment, and the RCI meter."""
+        s, c = self.state, theme.COLORS
+        work = economy.employment(s)
+        self.set_stat("jobs", f"{work.filled:,} of {units.count(work.jobs, 'job', 'jobs')} filled",
+                      c["bad"] if work.unemployed else None)
+        if work.unemployed:
+            note = (f"{units.percent(work.pct_unemployed)} unemployment  •  "
+                    f"{units.people(work.unemployed)} looking for work")
+        elif work.empty:
+            note = f"{units.count(work.empty, 'job', 'jobs')} empty (no workers)"
+        else:
+            note = "Every worker has a job"
+        note += f"\nHalf of residents work ({units.people(work.workers)})"
+        self.stat_notes["jobs"].configure(text=note, fg=c["bad"] if work.unemployed else c["text_muted"])
+        for kind, value in economy.demand(s).items():
+            self._demand_values[kind] = value
+            if value >= 0.5:
+                level = "High"
+            elif value >= 0.15:
+                level = "Some"
+            elif value > -0.15:
+                level = "Balanced"
+            else:
+                level = "Too much"
+            self.demand_levels[kind].configure(text=level)
+            self._draw_demand_bar(kind)
 
     # Game clock ---------------------------------------------------------------
     def _clock_tick(self):
@@ -582,6 +778,7 @@ class GameScreen(tk.Frame):
             "Settings",
             lambda: self.app.open_settings_dialog(parent=window))
         menu_button("Quit to Title", self.app.return_to_title)
+        center_window(window)
 
     def _resume_from_menu(self):
         if self._pause_window is not None and self._pause_window.winfo_exists():

@@ -2,7 +2,7 @@
 
 import unittest
 
-from game import sim, todo
+from game import economy, sim, todo
 from game.citymap import CELL_ACRES, CityMap, RESIDENTS_PER_CELL
 from game.state import new_game
 
@@ -44,7 +44,11 @@ class ResidentialCapacityTests(unittest.TestCase):
         self.assertEqual((need.affected_people, need.percent_affected), (300, 20.0))
         self.assertIn("300 people", need.title)
         self.assertIn("20%", need.title)
-        self.assertEqual(state.happiness, 80.0)
+        # 20 points for the housing shortage, plus unemployment (750 workers,
+        # 504 jobs); the park adds its green bonus.
+        green_bonus = sim.city_conditions(state)[2]
+        self.assertAlmostEqual(
+            state.happiness, 80.0 + green_bonus - economy.unemployment_penalty(state))
 
     def test_no_housing_need_when_population_fits(self):
         state = new_game(population=1_200)
@@ -63,14 +67,17 @@ class ResidentialCapacityTests(unittest.TestCase):
 
     def test_population_can_exceed_capacity_and_happiness_uses_overflow_share(self):
         state = new_game(population=1_200)
+        expected = sim.next_population(1_200, state.population_rate)
 
         sim.advance_month(state)
 
-        self.assertEqual(state.population, 1_260)
+        self.assertEqual(state.population, expected)
         self.assertGreater(state.population, state.city_map.residential_capacity)
+        over = state.population - 1_200
         self.assertAlmostEqual(
             state.happiness,
-            100 - 100 * 60 / 1_260,
+            100 + sim.city_conditions(state)[2] - 100 * over / state.population
+            - economy.unemployment_penalty(state),
         )
 
 

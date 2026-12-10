@@ -273,3 +273,89 @@
 
 **Summary of response:** Pulled (nothing new), reran the unit tests (all 208 pass), then committed and pushed the reviewed work: the app.py Pylance fix, 30-second months, the New City tutorial, the housing capacity stat, dashed construction outlines with months left in the info card, the ½×/1×/2×/3× speed buttons, and the matching spec.md, README.md, screenshot, and test updates.
 **Files changed:** `prompt-logs/Xan-Cannon.md` (plus the files listed in the previous entries, committed now)
+
+## 2026-12-10 12:00 (local time)
+**Prompt:**
+> What the playtest showed
+>
+> 1. You can't lose money. I started a city and built nothing for 20 years. The budget still grew from $25M to $60M. Each housing block (one 2.5-acre cell) brings in about 7 times its upkeep in taxes: $3,750 a month against $500. Income also never drops below 50%, even when happiness crashes. Since the $25M starting budget never runs out, nothing you spend on is a real trade-off.
+>
+> 2. The only move that matters is "build more homes."
+>
+> Commercial and industrial zones cost money and give nothing back. There are no jobs and no business taxes.
+> Power service is always on, and water and sewer turn on automatically when a zone finishes.
+> Where you build doesn't matter. Homes count toward housing even with no road, so road access only changes the visuals.
+> Parks give a flat +2% each, wherever they are.
+>
+> 3. The early game is empty. The first repair task shows up after 15 years, which is about 90 minutes of play at 1×. Also, everything built in the same month wears out in the same month, so repairs arrive all at once.
+>
+> 4. Happiness math is a bit off. Disrepair counts how many assets are broken, not how big they are. One broken streetlight hurts as much as a broken Main St.
+>
+> Recommendations, most important first
+> Tier 1: Make the core loop strategic (mostly small changes in sim.py and catalog.py)
+>
+> A. Add jobs so commercial and industrial zones matter. Each industrial or commercial cell provides a set number of jobs.
+>
+> Income comes from property tax on homes plus business tax on filled jobs.
+> Unemployment lowers happiness, and jobs with no workers sit empty.
+> Add a simple demand bar for homes, shops and industry (the classic RCI meter) so players can see what the city needs.
+> Lesson it teaches: a city's tax base depends on its mix of land uses.
+>
+> B. Make location matter. Most of this can reuse your existing _adjacent_roads() check.
+>
+> A zone only counts once it touches a finished road.
+> Industry next to homes causes a pollution penalty for nearby residents.
+> Parks only make residents within a few cells happier.
+> Long trips from homes to jobs create traffic (see D).
+>
+> C. Put real pressure on the budget.
+>
+> Lower the starting budget to around $5–8M, or raise upkeep.
+> Remove the 50% income floor, or base income on how developed a zone is.
+> Add municipal bonds: borrow money for a big project now, then pay it back with interest for years. That's how real cities pay for infrastructure, so it fits your learning goals well.
+> An optional tax-rate slider (more revenue but slower growth) is a budget decision, so it stays within your "no politics" rule.
+>
+> ask me any questions before proceeding
+
+**Summary of response:** Asked scoping questions first (answers: playtest items A and C, an $8,000,000 start, both bonds and a tax rate, numbers tuned by me). Then added jobs (22 per commercial cell, 15 per industrial cell), property tax ($18 per housed resident) plus business tax ($130 per filled job) in place of the old income formula, which also removes the 50% income floor. Also added an unemployment happiness penalty, an RCI demand meter, a 50–150% tax rate, municipal bonds with a debt limit, a scrolling stats panel with dark scrollbars, and an $8,000,000 starting budget. The numbers were tuned with 20-year simulated playtests, and spec.md (new cases 27–31), README.md, and the tests were updated. All 231 tests pass; left uncommitted for review.
+**Files changed:** `game/economy.py` (new), `game/bonds.py` (new), `ui/bond_dialog.py` (new), `tests/test_economy.py` (new), `game/state.py`, `game/sim.py`, `game/saves.py`, `ui/game_screen.py`, `ui/widgets.py`, `ui/tooltips.py`, `tests/test_sim.py`, `tests/test_housing.py`, `tests/test_game_screen.py`, `spec.md`, `README.md`, `prompt-logs/Xan-Cannon.md`
+
+## 2026-12-10 12:01 (local time)
+**Prompt:**
+> run the app
+
+**Summary of response:** Stopped the older running copy, pulled (nothing new), and launched the latest version with `python3 app.py`, which includes the new jobs, demand meter, tax rate, bonds, and $8,000,000 budget. The economy changes are still uncommitted for review.
+**Files changed:** `prompt-logs/Xan-Cannon.md`
+
+## 2026-12-10 12:44 (local time)
+**Prompt:**
+> currently, what does hiring staff do?
+
+**Summary of response:** Explained from the code that each staff member costs $7,000 per month. Hiring 1 unlocks PVC water mains (75-year life vs. 50-year cast iron) in repair options, and hiring 2 unlocks concrete roads (30-year life vs. 15-year asphalt) for new roads and road repairs. Staff have no other effect: a 3rd staff member and beyond does nothing, and staff can be fired right after starting a project without losing anything.
+**Files changed:** `prompt-logs/Xan-Cannon.md`
+
+## 2026-12-10 13:07 (local time)
+**Prompt:**
+> - Get rid of the c i r and p on the 3d view.
+> - make sure roads connect on 3d view.
+> - when expanding zones, don't make the expansion filled in. just have a dotted line showing the expansion
+> - change city to-do list title into the title: city actions
+>
+> go through any glitches in the app so that it looks smooth and presentable.
+
+**Summary of response:** Removed the zone letters from the 3D view and drew 3D roads as full-width cells, so crossings, T junctions, and end-to-end roads join. Zone expansions now show only a dashed outline in the zone's color, in both views (the old pattern fill rendered as a solid blue block on Mac). Renamed the left panel and its preview card to "City Actions". After screenshot passes, also fixed: parks show trees in 3D, the pause menu and all dialogs open centered over the game window, the empty scrollbar track in the actions panel hides when tasks fit, and info cards stay clear of the tool palette and zoom buttons. Updated spec.md (wording plus new case 32), README.md, the two README screenshots, and the tests; all 236 tests pass. Left uncommitted for review.
+**Files changed:** `ui/map_iso.py`, `ui/map_2d.py`, `ui/game_screen.py`, `ui/widgets.py`, `ui/bond_dialog.py`, `ui/project_dialog.py`, `ui/save_dialog.py`, `ui/settings_dialog.py`, `tests/test_iso.py`, `tests/test_map_view.py`, `tests/test_game_screen.py`, `spec.md`, `README.md`, `docs/screenshots/game-screen.png`, `docs/screenshots/tutorial.png`, `prompt-logs/Xan-Cannon.md`
+
+## 2026-12-10 13:09 (local time)
+**Prompt:**
+> run the app
+
+**Summary of response:** Stopped the older running copy, pulled (nothing new), and launched the latest version with `python3 app.py`, which includes the City Actions title, the 3D map fixes (no zone letters, connected roads, park trees), dashed-outline zone expansions, and centered dialogs. Changes are still uncommitted for review.
+**Files changed:** `prompt-logs/Xan-Cannon.md`
+
+## 2026-12-10 13:14 (local time)
+**Prompt:**
+> commit
+
+**Summary of response:** Pulled (nothing new), reran the unit tests (all 236 pass), then committed and pushed the reviewed work. This includes the playtest economy (jobs, property and business taxes, demand meter, tax rate, municipal bonds, $8,000,000 start) and the map polish (no 3D zone letters, connected 3D roads, park trees, dashed-outline expansions, "City Actions" title, centered dialogs, hidden empty scrollbar, info cards clear of the tool palette). The matching spec.md, README.md, screenshot, and test updates are included.
+**Files changed:** `prompt-logs/Xan-Cannon.md` (plus the files listed in the previous entries, committed now)

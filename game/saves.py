@@ -5,6 +5,7 @@ import math
 from dataclasses import asdict, fields, is_dataclass
 from datetime import datetime
 from pathlib import Path
+from game.bonds import Bond
 from game.catalog import LIFETIME_MONTHS
 from game.citymap import CityMap, Road, Zone
 from game.state import ConstructionProject, GameState, Infrastructure, format_date
@@ -146,6 +147,16 @@ def load_game(slot, saves_dir=SAVES_DIR):
         ConstructionProject(**{key: value for key, value in item.items() if key in project_fields})
         for item in project_data
     ]
+    bond_data = data.get("bonds", [])
+    if not isinstance(bond_data, list) or not all(isinstance(item, dict) for item in bond_data):
+        raise ValueError("The save file contains invalid bonds.")
+    bond_fields = {item.name for item in fields(Bond)}
+    state_data["bonds"] = [
+        Bond(**{key: value for key, value in item.items() if key in bond_fields})
+        for item in bond_data
+    ]
+    if not isinstance(state_data.get("tax_rate", 100), (int, float)):
+        raise ValueError("The save file contains an invalid tax rate.")
     state_data["next_asset_id"] = max(
         state_data.get("next_asset_id", 1),
         max((asset.id for asset in state_data["infrastructure"]), default=0) + 1,

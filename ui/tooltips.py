@@ -24,6 +24,10 @@ TOOLTIP_TEXT = {
     "road": "A paved route that lets people and goods travel through the city.",
     "park": "Public green space for recreation and plants.",
     "disrepair": "A damaged or worn condition that means infrastructure needs repair.",
+    "municipal bond": "Money a city borrows now and repays in monthly payments with interest over 10 or 20 years.",
+    "tax rate": "How much the city collects compared with the standard rate. Higher taxes bring in more money but make residents less happy, so the city grows more slowly.",
+    "unemployment": "Residents who want a job but cannot find one. Commercial and industrial zones provide jobs; unemployment lowers happiness.",
+    "demand": "What the city needs more of: homes (R), shops and offices (C), or industry (I). A bar to the right means build more of that zone.",
 }
 
 

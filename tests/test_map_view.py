@@ -154,6 +154,10 @@ class MapViewTests(unittest.TestCase):
         self.assertTrue(project.is_extension)
         self.assertTrue(self.view.canvas.find_withtag(
             f"planned_extension_{zone.id}"))
+        # Only a dashed outline (no fill) marks the added area.
+        for item in self.view.canvas.find_withtag(f"planned_extension_{zone.id}"):
+            self.assertEqual(self.view.canvas.itemcget(item, "fill"), "")
+            self.assertTrue(self.view.canvas.itemcget(item, "dash"))
         # No label on the map; selecting the zone shows the months left.
         self.assertFalse(self.view.canvas.find_withtag("planned_extension_label"))
         self.view.selected = zone

@@ -13,8 +13,11 @@ from game.state import GameState, format_date, new_game
 
 
 def city_map_with_housing():
+    """Homes for 40,000 people and 550 commercial jobs (enough for 1,000 people's
+    500 workers), so no one is over capacity or unemployed."""
     city = CityMap()
     city.add_zone("residential", (10, 10, 40, 40))
+    city.add_zone("commercial", (60, 10, 5, 5))
     return city
 
 
@@ -32,7 +35,7 @@ class NewGameTests(unittest.TestCase):
             self.assertGreaterEqual(state.population, 100)
             self.assertLessEqual(state.population, 1_000)
             self.assertEqual(state.happiness, 100.0)
-            self.assertEqual(state.budget, 25_000_000)
+            self.assertEqual(state.budget, 8_000_000)
             self.assertEqual(state.month_index, 0)
             self.assertAlmostEqual(state.population_rate, 0.05)
 
@@ -64,9 +67,14 @@ class FormulaTests(unittest.TestCase):
         self.assertEqual(sim.next_population(0, 0.05), 0)
 
     def test_income_examples_from_spec(self):
-        self.assertAlmostEqual(sim.monthly_income(1_000, 100), 150_000)
-        self.assertAlmostEqual(sim.monthly_income(1_000, 50), 112_500)
-        self.assertAlmostEqual(sim.monthly_income(1_000, 0), 75_000)
+        # 1,000 housed people ($18 each) + 500 filled jobs ($130 each).
+        state = GameState(population=1_000, city_map=city_map_with_housing())
+        self.assertAlmostEqual(sim.monthly_income(state), 83_000)
+        # Happiness no longer changes income directly (no 50% floor).
+        state.happiness = 0.0
+        self.assertAlmostEqual(sim.monthly_income(state), 83_000)
+        state.tax_rate = 150
+        self.assertAlmostEqual(sim.monthly_income(state), 124_500)
 
     def test_expenses(self):
         self.assertEqual(sim.monthly_expenses([], staff=2), 14_000)
@@ -85,14 +93,14 @@ class AdvanceMonthTests(unittest.TestCase):
         self.assertGreater(state.population, 100)
         self.assertGreater(state.budget, 0)
 
-    def test_budget_rises_150000(self):  # validation case 9
+    def test_budget_rises_83000(self):  # validation case 9
         state = GameState(
             population=1_000, happiness=100.0, budget=1_000_000,
             city_map=city_map_with_housing(),
         )
         report = sim.advance_month(state)
-        self.assertAlmostEqual(state.budget, 1_150_000)
-        self.assertAlmostEqual(report.income, 150_000)
+        self.assertAlmostEqual(state.budget, 1_083_000)
+        self.assertAlmostEqual(report.income, 83_000)
         self.assertEqual(report.expenses, 0)
 
     def test_population_grows_and_date_moves(self):
@@ -109,7 +117,7 @@ class AdvanceMonthTests(unittest.TestCase):
             city_map=city_map_with_housing(),
         )
         sim.advance_month(state)
-        self.assertAlmostEqual(state.budget, 100_000 + 150_000 - 7_000)
+        self.assertAlmostEqual(state.budget, 100_000 + 83_000 - 7_000)
 
     def test_negative_budget_costs_5_points_per_month(self):
         state = GameState(
@@ -127,7 +135,7 @@ class AdvanceMonthTests(unittest.TestCase):
             population=1_000, happiness=100.0, budget=-10_000,
             city_map=city_map_with_housing(),
         )
-        sim.advance_month(state)   # $150,000 income: budget back above $0
+        sim.advance_month(state)   # $83,000 income: budget back above $0
         self.assertGreater(state.budget, 0)
         self.assertEqual(state.happiness, 100.0)
 
